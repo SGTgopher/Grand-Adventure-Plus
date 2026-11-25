@@ -23,11 +23,11 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - Windows 10/11, 64-bit (Python not needed)
 - Your own unmodified ISO of *One Piece: Grand Adventure* (USA, GOQEAF)
 - Your own ISO of *One Piece: Grand Battle! Rush* (Japan, GOPJB2); NKit is fine
-- About 7 GB of free disk space; the build takes about 15-30 minutes
+- About 7 GB of free disk space; the build takes about 3-10 minutes
 
 ## How to use
 
-1. Download `GA_Plus_r160_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
+1. Download `GA_Plus_r160b_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
 2. Run `GA_Patcher.exe`, pick the English ISO, the Japanese ISO, and where to save the new ISO.
 3. Press **Build patched ISO** and leave the window open until it finishes.
 4. Play the new ISO in Dolphin, or on a Wii with Nintendont.
