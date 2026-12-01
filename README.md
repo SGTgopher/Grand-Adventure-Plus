@@ -1,10 +1,10 @@
 # One Piece: Grand Adventure+
 
-A fan mod of *One Piece: Grand Adventure* (GameCube, USA) that brings in content from the Japanese-only *One Piece: Grand Battle! Rush*.
+A fan mod of *One Piece: Grand Adventure* (GameCube, USA) that brings in content from the Japanese-only *One Piece: Grand Battle! Rush*, with an optional edition that also uses *One Piece: Grand Battle! 3*.
 
 **[Download the latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest)**
 
-This project contains **no game data**. The download is a patcher: `GA_Patcher.exe` builds the modded disc image from your own copies of both games.
+This project contains **no game data**. The download is a patcher: `GA_Patcher.exe` builds the modded disc image from your own copies of the games.
 
 ## What's in the mod
 
@@ -16,27 +16,32 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - **Original names** instead of the 4Kids names (Zoro, Smoker, Ace and others) in the menus, Treasure and Grand Adventure
 - Storeroom and Groggy Ring on stage select, and a second stage-select page with the Grand Adventure stages
 - A widescreen option (Off / 3D / 3D+2D)
-- Its own game ID (GOXEAF), so it keeps its own save file, and its own "+" title logo and disc banner
+- Its own game ID (GOXEAF), so it keeps its own save file, and its own "+" title logo and disc banner, both showing the version
+
+### Grand Battle! 3 edition (r160.2b, optional)
+
+With your own *One Piece: Grand Battle! 3* (Japan) disc, the patcher can also add Smoker's official Grand Battle! 3 cigar art on his portraits and icons, Ace's ASCE tattoo on his portraits and battle model, and Japanese voices for Ace and Ohm. It can build this edition from all three discs, or upgrade an r160 / r160b ISO made by the patcher.
 
 ## What you need
 
 - Windows 10/11, 64-bit (Python not needed)
 - Your own unmodified ISO of *One Piece: Grand Adventure* (USA, GOQEAF)
 - Your own ISO of *One Piece: Grand Battle! Rush* (Japan, GOPJB2); NKit is fine
+- Optional, for r160.2b: your own *One Piece: Grand Battle! 3* (Japan, GOGJB2) as a plain full ISO
 - About 7 GB of free disk space; the build takes about 3-10 minutes
 
 ## How to use
 
-1. Download `GA_Plus_r160b_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
-2. Run `GA_Patcher.exe`, pick the English ISO, the Japanese ISO, and where to save the new ISO.
+1. Download `GA_Plus_r160b-2_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
+2. Run `GA_Patcher.exe` and pick a tab: **Build r160b**, **Build r160.2b (+ Grand Battle! 3)**, or **Upgrade r160 to r160.2b**. Choose the discs that tab asks for and where to save the new ISO.
 3. Press **Build patched ISO** and leave the window open until it finishes.
-4. Play the new ISO in Dolphin, or on a Wii with Nintendont.
+4. Play the new ISO in Dolphin, on a GameCube with GC Loader and Swiss, or on a Wii with Nintendont.
 
-The patcher checks both discs and stops if one isn't the expected version. It writes `ga_patch_log.txt` next to the new ISO; please include it when reporting a problem. Windows may warn about the exe because it isn't code-signed; the patcher's source code is attached to each release.
+The patcher checks every disc and stops if one isn't the expected version. It writes `ga_patch_log.txt` next to the new ISO; please include it when reporting a problem. Windows may warn about the exe because it isn't code-signed; the patcher's source code is attached to each release.
 
 ## Legal
 
-Unofficial fan project, not affiliated with or endorsed by Bandai Namco, Shueisha or Toei Animation. One Piece and all related characters, names, music and artwork belong to their owners. No game data is distributed; you need your own copies of both games. Please don't share patched ISOs.
+Unofficial fan project, not affiliated with or endorsed by Bandai Namco, Shueisha or Toei Animation. One Piece and all related characters, names, music and artwork belong to their owners. No game data is distributed; you need your own copies of the games. Please don't share patched ISOs.
 
 ## Credits
 
