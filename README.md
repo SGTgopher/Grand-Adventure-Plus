@@ -11,7 +11,7 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - **Aokiji and Foxy** as playable characters: moves, super and ultimate attacks, voices, select-screen art, health-bar icons, English command lists, and their supports (Aokiji's bicycle, Foxy's Hamburg and Porche)
 - **Mary Geoise and Foxy's ship**, the Japanese-exclusive stages, with the English game's items and stage hazards
 - **Japanese-exclusive costumes** as costume 5 for Luffy (Afro Luffy), Usopp, Sanji, Nami, Chopper and Robin, with their Japanese taunts and Afro Luffy's Japanese ultimate attack
-- **Japanese voices** for the shared characters, each line tied to the same move or event as in the Japanese game, at English-game volume, plus the Japanese opening movie
+- **Japanese voices** for the shared characters, each line tied to the same move or event as in the Japanese game, at English-game volume, plus the Japanese opening movie. Prefer the English voices? The patcher lets you choose (Aokiji and Foxy always speak Japanese)
 - Smoker's and Mihawk's Japanese battle models, and Smoker's cigars on his portraits and icons
 - **Original names** instead of the 4Kids names (Zoro, Smoker, Ace and others) in the menus, Treasure and Grand Adventure
 - Storeroom and Groggy Ring on stage select, and a second stage-select page with the Grand Adventure stages
@@ -32,8 +32,8 @@ With your own *One Piece: Grand Battle! 3* (Japan) disc, the patcher can also ad
 
 ## How to use
 
-1. Download `GA_Plus_r160b-2_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
-2. Run `GA_Patcher.exe` and pick a tab: **Build r160b**, **Build r160.2b (+ Grand Battle! 3)**, or **Upgrade r160 to r160.2b**. Choose the discs that tab asks for and where to save the new ISO.
+1. Download `GA_Plus_r160b-3_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
+2. Run `GA_Patcher.exe` and pick a tab: **Build r160b**, **Build r160.2b (+ Grand Battle! 3)**, or **Upgrade r160 to r160.2b**. Choose the discs that tab asks for, Japanese or English voices, and where to save the new ISO.
 3. Press **Build patched ISO** and leave the window open until it finishes.
 4. Play the new ISO in Dolphin, on a GameCube with GC Loader and Swiss, or on a Wii with Nintendont.
 
