@@ -15,6 +15,7 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - **Japanese voices** for the shared characters, each line tied to the same move or event as in the Japanese game, at English-game volume, and Japanese stand-ins for lines only the English game has (Tashigi, Zeff, Kuina, Vivi and Wapol stay English), with English voices as an option (Aokiji and Foxy always speak Japanese)
 - A choice of opening movie: Grand Battle Rush, the English Grand Battle's, or Grand Adventure's original
 - Smoker's and Mihawk's Japanese battle models, and Smoker's cigars on his portraits and icons
+- **Textures** choice: the game's own colours, or **Anime Colors**, the colour corrections by Remote_Performer2021
 - **Original names** instead of the 4Kids names (Zoro, Smoker, Ace and others) in the menus, Treasure and Grand Adventure
 - Storeroom and Groggy Ring on stage select, and a second stage-select page with the Grand Adventure stages
 - Stage select in Training
@@ -36,8 +37,8 @@ With your own *One Piece: Grand Battle! 3* (Japan) disc, the patcher can also ad
 
 ## How to use
 
-1. Download `GA_Plus_0.163.0_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
-2. Run `GA_Patcher.exe` and pick a tab: **Build 0.163.0**, or **Saving Ace Expansion [BETA]** (0.163.1) with **Build from scratch** or **Upgrade existing 0.163.0 ISO**. Choose the discs it asks for, Japanese or English voices, the intro movie, and where to save the new ISO.
+1. Download `GA_Plus_0.163B_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
+2. Run `GA_Patcher.exe` and pick a tab: **Build 0.163.0**, or **Saving Ace Expansion [BETA]** (0.163.1) with **Build from scratch** or **Upgrade existing 0.163.0 ISO**. Choose the discs it asks for, Japanese or English voices, the intro movie, the textures, and where to save the new ISO.
 3. Press **Build patched ISO** and leave the window open until it finishes.
 4. Play the new ISO in Dolphin, on a GameCube with GC Loader and Swiss, or on a Wii with Nintendont.
 
@@ -50,3 +51,5 @@ Unofficial fan project, not affiliated with or endorsed by Bandai Namco, Shueish
 ## Credits
 
 SGT gopher
+
+Anime Colors textures by Remote_Performer2021
