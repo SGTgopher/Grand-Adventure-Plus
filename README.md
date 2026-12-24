@@ -15,7 +15,7 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - **Japanese voices** for the shared characters, each line tied to the same move or event as in the Japanese game, at English-game volume, and Japanese stand-ins for lines only the English game has (Tashigi, Zeff, Kuina, Vivi and Wapol stay English), with English voices as an option (Aokiji and Foxy always speak Japanese)
 - A choice of opening movie: Grand Battle Rush, the English Grand Battle's, or Grand Adventure's original
 - Smoker's and Mihawk's Japanese battle models, and Smoker's cigars on his portraits and icons
-- **Textures** choice: the game's own colours, or **Anime Colors**, the colour corrections by Remote_Performer2021
+- **Textures** choice: the game's own colours, or **Anime Colors**, the [colour corrections by Remote_Performer2021](https://www.reddit.com/r/OnePiece/comments/1jkc79t/one_piece_grand_adventure_texture_color_mod/)
 - **Original names** instead of the 4Kids names (Zoro, Smoker, Ace and others) in the menus, Treasure and Grand Adventure
 - Storeroom and Groggy Ring on stage select, and a second stage-select page with the Grand Adventure stages
 - Stage select in Training
@@ -52,4 +52,4 @@ Unofficial fan project, not affiliated with or endorsed by Bandai Namco, Shueish
 
 SGT gopher
 
-Anime Colors textures by Remote_Performer2021
+[Anime Colors textures](https://www.reddit.com/r/OnePiece/comments/1jkc79t/one_piece_grand_adventure_texture_color_mod/) by Remote_Performer2021
