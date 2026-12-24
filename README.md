@@ -23,23 +23,23 @@ This project contains **no game data**. The download is a patcher: `GA_Patcher.e
 - A widescreen option (Off / 3D / 3D+2D)
 - Its own game ID (GOXEAF), so it keeps its own save file (the patcher's **Convert Save** tab carries over a stock Grand Adventure save), and its own "+" title logo and disc banner, both showing the version
 
-### Saving Ace edition (0.164.1, optional)
+### Saving Ace edition (0.165.1, optional)
 
-With your own *One Piece: Grand Battle! 3* (Japan) disc, the patcher can also add Smoker's official Grand Battle! 3 cigar art on his portraits and icons, Ace's ASCE tattoo on his portraits and battle model, and Japanese voices for Ace and Ohm, and more Japanese stand-ins from Grand Battle! 3. In the patcher's **Saving Ace Expansion [BETA]** tab you can build this edition from all three discs, or upgrade a 0.164.0 ISO made by the patcher.
+With your own *One Piece: Grand Battle! 3* (Japan) disc, the patcher can also add Smoker's official Grand Battle! 3 cigar art on his portraits and icons, Ace's ASCE tattoo on his portraits and battle model, and Japanese voices for Ace and Ohm, and more Japanese stand-ins from Grand Battle! 3. In the patcher's **Saving Ace Expansion [BETA]** tab you can build this edition from all three discs, or upgrade a 0.165.0 ISO made by the patcher.
 
 ## What you need
 
 - Windows 10/11, 64-bit (Python not needed)
 - Your own unmodified ISO of *One Piece: Grand Adventure* (USA, GOQEAF)
 - Your own ISO of *One Piece: Grand Battle! Rush* (Japan, GOPJB2); NKit is fine
-- Optional, for 0.164.1: your own *One Piece: Grand Battle! 3* (Japan, GOGJB2) as a plain full ISO
+- Optional, for 0.165.1: your own *One Piece: Grand Battle! 3* (Japan, GOGJB2) as a plain full ISO
 - Optional, for the Grand Battle intro: your own *One Piece: Grand Battle* (USA, GOPEB2); NKit is fine
 - About 7 GB of free disk space; the build takes about 3-10 minutes
 
 ## How to use
 
-1. Download `GA_Plus_0.164.0_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
-2. Run `GA_Patcher.exe` and pick a tab: **Build 0.164.0**, or **Saving Ace Expansion [BETA]** (0.164.1) with **Build from scratch** or **Upgrade existing 0.164.0 ISO**. Choose the discs it asks for, Japanese or English voices, the intro movie, the textures, and where to save the new ISO.
+1. Download `GA_Plus_0.165.0_patcher.zip` from the [latest release](https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest) and unzip it.
+2. Run `GA_Patcher.exe` and pick a tab: **Build 0.165.0**, or **Saving Ace Expansion [BETA]** (0.165.1) with **Build from scratch** or **Upgrade existing 0.165.0 ISO**. Choose the discs it asks for, Japanese or English voices, the intro movie, the textures, and where to save the new ISO.
 3. Press **Build patched ISO** and leave the window open until it finishes.
 4. Play the new ISO in Dolphin, on a GameCube with GC Loader and Swiss, or on a Wii with Nintendont.
 
