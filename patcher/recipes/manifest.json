@@ -1,0 +1,894 @@
+{
+ "voice_arn_1p_c.pac": {
+  "recipe": "voice_arn_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "ARN_1P_C.PAC",
+  "md5": "b7131b8ebbb7d13594f1fc013f5a3e5a"
+ },
+ "voice_bgy_1p_c.pac": {
+  "recipe": "voice_bgy_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "BGY_1P_C.PAC",
+  "md5": "c19a39d696f921856d0e2b88d143649e"
+ },
+ "voice_bon_1p_c.pac": {
+  "recipe": "voice_bon_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "BON_1P_C.PAC",
+  "md5": "c4db63e9d77cd6981d4f981682027c1f"
+ },
+ "voice_cho_1p_c.pac": {
+  "recipe": "voice_cho_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "CHO_1P_C.PAC",
+  "md5": "ed286e42472bc7f31906c63d3f4fd40c"
+ },
+ "voice_crc_1p_c.pac": {
+  "recipe": "voice_crc_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "CRC_1P_C.PAC",
+  "md5": "87903ba11012a2e5f968c47e1968af0b"
+ },
+ "voice_enl_1p_c.pac": {
+  "recipe": "voice_enl_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "ENL_1P_C.PAC",
+  "md5": "390e9996f19b145625fe94c5d158d6b3"
+ },
+ "voice_krk_1p_c.pac": {
+  "recipe": "voice_krk_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "KRK_1P_C.PAC",
+  "md5": "a28d8a37158b1277555a79b5775fa1e9"
+ },
+ "voice_kro_1p_c.pac": {
+  "recipe": "voice_kro_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "KRO_1P_C.PAC",
+  "md5": "b78b9bc7d3dedbdf9c42185a8d0a6a84"
+ },
+ "voice_luf_1p_c.pac": {
+  "recipe": "voice_luf_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "LUF_1P_C.PAC",
+  "md5": "b60b9332f43100ffd5084286c9ccc5a4"
+ },
+ "voice_luf_e_1p_c.pac": {
+  "recipe": "voice_luf_e_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "LUF_E_1P_C.PAC",
+  "md5": "9ed6b6743fa855f56ae0431fae3cc302"
+ },
+ "voice_mhk_1p_c.pac": {
+  "recipe": "voice_mhk_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "MHK_1P_C.PAC",
+  "md5": "84c407d2a0759a13a348c73dacd14617"
+ },
+ "voice_nam_1p_c.pac": {
+  "recipe": "voice_nam_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "NAM_1P_C.PAC",
+  "md5": "748d4a73289c89cf75f89e56d854a402"
+ },
+ "voice_nic_1p_c.pac": {
+  "recipe": "voice_nic_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "NIC_1P_C.PAC",
+  "md5": "29bb5e480f21e76c119d832207f583d0"
+ },
+ "voice_smk_1p_c.pac": {
+  "recipe": "voice_smk_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "SMK_1P_C.PAC",
+  "md5": "ee488651d0271bd62f9806115c17dd2c"
+ },
+ "voice_snj_1p_c.pac": {
+  "recipe": "voice_snj_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "SNJ_1P_C.PAC",
+  "md5": "801138d991457f9ea551be8212205563"
+ },
+ "voice_snj_w_1p_c.pac": {
+  "recipe": "voice_snj_w_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "SNJ_W_1P_C.PAC",
+  "md5": "b1ffc6abc3bd4e8689a8cb4cb3eaa504"
+ },
+ "voice_syn_1p_c.pac": {
+  "recipe": "voice_syn_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "SYN_1P_C.PAC",
+  "md5": "2c0bb32597802bf4ecccda0887293a9e"
+ },
+ "voice_uso_1p_c.pac": {
+  "recipe": "voice_uso_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "USO_1P_C.PAC",
+  "md5": "6c631a2f48d755c8eeff037fc65aeadd"
+ },
+ "voice_zor_1p_c.pac": {
+  "recipe": "voice_zor_1p_c.pac.prc",
+  "post": "boost",
+  "en_pack": "ZOR_1P_C.PAC",
+  "md5": "2caea5cf2eedafe87c10b69145f514c2"
+ },
+ "c16_373.bin": {
+  "recipe": "c16_373.bin.prc",
+  "post": null,
+  "md5": "bf3b6b128e1e1b6db44abfc3c0d06dd2"
+ },
+ "c16_509.bin": {
+  "recipe": "c16_509.bin.prc",
+  "post": null,
+  "md5": "6f018f415e78691fac244f20ece349fd"
+ },
+ "c16_510.bin": {
+  "recipe": "c16_510.bin.prc",
+  "post": null,
+  "md5": "6f762d58c0ef114d270ca9eff99bafb4"
+ },
+ "c16_518.bin": {
+  "recipe": "c16_518.bin.prc",
+  "post": null,
+  "md5": "23e93bfbc053a5a3d9933ed9e48da6de"
+ },
+ "c16_meta.json": {
+  "recipe": "c16_meta.json.prc",
+  "post": null,
+  "md5": "8486cb06926bcadd19d1ec6a4d80395b"
+ },
+ "char_sel_fxx.pac": {
+  "recipe": "char_sel_fxx.pac.prc",
+  "post": null,
+  "md5": "caa82587cc72be85709064bc21ef78c2"
+ },
+ "char_sel_kjx.pac": {
+  "recipe": "char_sel_kjx.pac.prc",
+  "post": null,
+  "md5": "dcff5a1608bfc07e92e33f2ec3a21bce"
+ },
+ "cmd_fxx.pac": {
+  "recipe": "cmd_fxx.pac.prc",
+  "post": null,
+  "md5": "4cd773ab56fc88911f7ece416326a415"
+ },
+ "cmd_kjx.pac": {
+  "recipe": "cmd_kjx.pac.prc",
+  "post": null,
+  "md5": "7afe133988f0718a7c646d91f47cffcf"
+ },
+ "cos5p_cho_5p_a.pac": {
+  "recipe": "cos5p_cho_5p_a.pac.prc",
+  "post": null,
+  "md5": "af1c0e6df74febd275816e63bb26af7e"
+ },
+ "cos5p_luf_5p_a.pac": {
+  "recipe": "cos5p_luf_5p_a.pac.prc",
+  "post": null,
+  "md5": "e3a9c5070883502e2ca7a590c143f259"
+ },
+ "cos5p_luf_e_5p_a.pac": {
+  "recipe": "cos5p_luf_e_5p_a.pac.prc",
+  "post": null,
+  "md5": "b4991963248b03fbbaa3c201b1f3554a"
+ },
+ "cos5p_nam_5p_a.pac": {
+  "recipe": "cos5p_nam_5p_a.pac.prc",
+  "post": null,
+  "md5": "2ce4a2d1a39b4dbdf24fff3d78455008"
+ },
+ "cos5p_nic_5p_a.pac": {
+  "recipe": "cos5p_nic_5p_a.pac.prc",
+  "post": null,
+  "md5": "135b1eaf162e261f8659750fc7e08495"
+ },
+ "cos5p_snj_5p_a.pac": {
+  "recipe": "cos5p_snj_5p_a.pac.prc",
+  "post": null,
+  "md5": "64a10df2b38ac256bd0e99f28a4bae15"
+ },
+ "cos5p_uso_5p_a.pac": {
+  "recipe": "cos5p_uso_5p_a.pac.prc",
+  "post": null,
+  "md5": "8f9e2063ca0b893841a94765ccd4a75f"
+ },
+ "cutin_wpo_cutin1.gmf": {
+  "recipe": "cutin_wpo_cutin1.gmf.prc",
+  "post": null,
+  "md5": "a1d7ceb8a3f569311bef60e178b53869"
+ },
+ "cutin_wpo_cutin1_01.cfd": {
+  "recipe": "cutin_wpo_cutin1_01.cfd.prc",
+  "post": null,
+  "md5": "ae3fad45612556243839e21d2270d9d1"
+ },
+ "cutin_wpo_cutin1_01.gaf": {
+  "recipe": "cutin_wpo_cutin1_01.gaf.prc",
+  "post": null,
+  "md5": "5e69a1666f430f5e836f701db6c14624"
+ },
+ "cutin_wpo_cutin1_02.cfd": {
+  "recipe": "cutin_wpo_cutin1_02.cfd.prc",
+  "post": null,
+  "md5": "99d81398d8858aa0330d0b4153fc0423"
+ },
+ "cutin_wpo_cutin1_02.gaf": {
+  "recipe": "cutin_wpo_cutin1_02.gaf.prc",
+  "post": null,
+  "md5": "4cb4ea474bba671140397818ebfae956"
+ },
+ "cutin_wpo_cutin2.gmf": {
+  "recipe": "cutin_wpo_cutin2.gmf.prc",
+  "post": null,
+  "md5": "1ddd65bf0795abd63ae230bcfbcc6ff1"
+ },
+ "cutin_wpo_cutin2_01.cfd": {
+  "recipe": "cutin_wpo_cutin2_01.cfd.prc",
+  "post": null,
+  "md5": "85c4603a3a3a497f70fa8036e6154723"
+ },
+ "cutin_wpo_cutin2_01.gaf": {
+  "recipe": "cutin_wpo_cutin2_01.gaf.prc",
+  "post": null,
+  "md5": "64d61ece97a12741678d1d4755bc18fa"
+ },
+ "cutin_wpo_cutin2_02.cfd": {
+  "recipe": "cutin_wpo_cutin2_02.cfd.prc",
+  "post": null,
+  "md5": "85c4603a3a3a497f70fa8036e6154723"
+ },
+ "cutin_wpo_cutin2_02.gaf": {
+  "recipe": "cutin_wpo_cutin2_02.gaf.prc",
+  "post": null,
+  "md5": "6c9d427d4222717007bfabdcaaeb4b83"
+ },
+ "eng_adv_btl_msg.pac": {
+  "recipe": "eng_adv_btl_msg.pac.prc",
+  "post": null,
+  "md5": "41d9e23f16f4817311d93c738140136f"
+ },
+ "eng_fxx_1p.pac": {
+  "recipe": "eng_fxx_1p.pac.prc",
+  "post": null,
+  "md5": "42078d303bf42cc92e1c5aab6b3f6aeb"
+ },
+ "eng_fxx_2p.pac": {
+  "recipe": "eng_fxx_2p.pac.prc",
+  "post": null,
+  "md5": "7af2d883196e34e2502c297b9b81f031"
+ },
+ "eng_kjx_1p.pac": {
+  "recipe": "eng_kjx_1p.pac.prc",
+  "post": null,
+  "md5": "31f921afbc6302652937f9f8c67673ec"
+ },
+ "eng_kjx_2p.pac": {
+  "recipe": "eng_kjx_2p.pac.prc",
+  "post": null,
+  "md5": "8d124cdb1ca16b003b973b2f389455bd"
+ },
+ "eng_prof_ace.pac": {
+  "recipe": "eng_prof_ace.pac.prc",
+  "post": null,
+  "md5": "b98261e650f891710e4fe51f65f2158d"
+ },
+ "eng_prof_arn.pac": {
+  "recipe": "eng_prof_arn.pac.prc",
+  "post": null,
+  "md5": "820f2a6bc25be06f639357c0c3f08aa2"
+ },
+ "eng_prof_bgy.pac": {
+  "recipe": "eng_prof_bgy.pac.prc",
+  "post": null,
+  "md5": "7720ee5d6f09adb67fcb34689f5582e9"
+ },
+ "eng_prof_bon.pac": {
+  "recipe": "eng_prof_bon.pac.prc",
+  "post": null,
+  "md5": "856f18ee95687ab4378f9ecf7115af18"
+ },
+ "eng_prof_cho.pac": {
+  "recipe": "eng_prof_cho.pac.prc",
+  "post": null,
+  "md5": "611f168bbfae0cf22580e1a36f6ab89c"
+ },
+ "eng_prof_crc.pac": {
+  "recipe": "eng_prof_crc.pac.prc",
+  "post": null,
+  "md5": "6726d5d065e33649a57119ca63ed9f78"
+ },
+ "eng_prof_enl.pac": {
+  "recipe": "eng_prof_enl.pac.prc",
+  "post": null,
+  "md5": "a9127dda11a23a2532fade5ba8cc7a67"
+ },
+ "eng_prof_kui.pac": {
+  "recipe": "eng_prof_kui.pac.prc",
+  "post": null,
+  "md5": "8c1be4b7e389605ef292f6eb59456cc5"
+ },
+ "eng_prof_luf.pac": {
+  "recipe": "eng_prof_luf.pac.prc",
+  "post": null,
+  "md5": "14770b4f2e7d1d98272f78e67ede0256"
+ },
+ "eng_prof_nic.pac": {
+  "recipe": "eng_prof_nic.pac.prc",
+  "post": null,
+  "md5": "6f0ccb3434e6866c7335307f8f64e7ae"
+ },
+ "eng_prof_smk.pac": {
+  "recipe": "eng_prof_smk.pac.prc",
+  "post": null,
+  "md5": "41ad91d8e177fbb24f5b968395cc6192"
+ },
+ "eng_prof_wpo.pac": {
+  "recipe": "eng_prof_wpo.pac.prc",
+  "post": null,
+  "md5": "cd4e89634a96b3c4eb9eb1d1827568be"
+ },
+ "eng_secret_msg.pac": {
+  "recipe": "eng_secret_msg.pac.prc",
+  "post": null,
+  "md5": "875b0f27d9ac540587c14e387d6ba8e8"
+ },
+ "eng_treasure.pac": {
+  "recipe": "eng_treasure.pac.prc",
+  "post": null,
+  "md5": "6054876791d43b284587e9204bb983e5"
+ },
+ "event_win.pac": {
+  "recipe": "event_win.pac.prc",
+  "post": null,
+  "md5": "9c186f4f4a4f00c33ea063e844206be6"
+ },
+ "fxx_src_1p_a.pk": {
+  "recipe": "fxx_src_1p_a.pk.prc",
+  "post": null,
+  "md5": "f237cb1accb86e352104ff5d1d43c24d"
+ },
+ "fxx_src_1p_b.pk": {
+  "recipe": "fxx_src_1p_b.pk.prc",
+  "post": null,
+  "md5": "c1b712bf5048b8c3a8d6ee6ea003441b"
+ },
+ "fxx_src_1p_c.pk": {
+  "recipe": "fxx_src_1p_c.pk.prc",
+  "post": null,
+  "md5": "85c6e2412116f555ab1204703dbb3ac9"
+ },
+ "fxx_src_2p_a.pk": {
+  "recipe": "fxx_src_2p_a.pk.prc",
+  "post": null,
+  "md5": "a729a8806b60002e9ab2af8ed7972783"
+ },
+ "fxx_tex.bin": {
+  "recipe": "fxx_tex.bin.prc",
+  "post": null,
+  "md5": "91fc5eac40a204e76557851623756e86"
+ },
+ "hud_fxx_1p_fl.tpl": {
+  "recipe": "hud_fxx_1p_fl.tpl.prc",
+  "post": null,
+  "md5": "881f016c0879f948a4717353cd3317e4"
+ },
+ "hud_fxx_1p_fr.tpl": {
+  "recipe": "hud_fxx_1p_fr.tpl.prc",
+  "post": null,
+  "md5": "64b75926230d54f677b96bdb0a7e5dd3"
+ },
+ "hud_fxx_2p_fl.tpl": {
+  "recipe": "hud_fxx_2p_fl.tpl.prc",
+  "post": null,
+  "md5": "d2e0855080c26ad18bb932afe7eca27c"
+ },
+ "hud_fxx_2p_fr.tpl": {
+  "recipe": "hud_fxx_2p_fr.tpl.prc",
+  "post": null,
+  "md5": "5d77e937ce91894cfec722ef3873ca36"
+ },
+ "hud_kjx_1p_fl.tpl": {
+  "recipe": "hud_kjx_1p_fl.tpl.prc",
+  "post": null,
+  "md5": "598756df51b8d7463030e5b5835e8a64"
+ },
+ "hud_kjx_1p_fr.tpl": {
+  "recipe": "hud_kjx_1p_fr.tpl.prc",
+  "post": null,
+  "md5": "70c846f22f5fb9adbbb82ded1e5db633"
+ },
+ "hud_kjx_2p_fl.tpl": {
+  "recipe": "hud_kjx_2p_fl.tpl.prc",
+  "post": null,
+  "md5": "fcf10118f3736bd9ba38c11d09a69d50"
+ },
+ "hud_kjx_2p_fr.tpl": {
+  "recipe": "hud_kjx_2p_fr.tpl.prc",
+  "post": null,
+  "md5": "00c9cab810e28c396152e1c5248426d4"
+ },
+ "hud_names.pkl": {
+  "recipe": "hud_names.pkl.prc",
+  "post": null,
+  "md5": "f6bfaffa71659a81d24e1ba2bc9d4712"
+ },
+ "jp_mrj.pac": {
+  "recipe": "jp_mrj.pac.prc",
+  "post": null,
+  "md5": "7bcf5c29f671ef24c6abbade425ad6cc"
+ },
+ "jp_sfx.pac": {
+  "recipe": "jp_sfx.pac.prc",
+  "post": null,
+  "md5": "28d9944c235198d8f3fb1c958585ef64"
+ },
+ "kjx_name.bin": {
+  "recipe": "kjx_name.bin.prc",
+  "post": null,
+  "md5": "261aacbf97b0312689acaecb080b110d"
+ },
+ "mhk_1p_a.pac": {
+  "recipe": "mhk_1p_a.pac.prc",
+  "post": null,
+  "md5": "929b5436d1c1007f2495cf864aaf8f7f"
+ },
+ "mhk_2p_a.pac": {
+  "recipe": "mhk_2p_a.pac.prc",
+  "post": null,
+  "md5": "c5e92ae1c7ab8dfa39384dca2f58a92e"
+ },
+ "mrj_j_0.pac": {
+  "recipe": "mrj_j_0.pac.prc",
+  "post": null,
+  "md5": "4f3956503ab22931dca44a24069d555c"
+ },
+ "name_plates.bin": {
+  "recipe": "name_plates.bin.prc",
+  "post": null,
+  "md5": "48bb44f7b7e9818b65ce9c476d13d9f6"
+ },
+ "option_str.pac": {
+  "recipe": "option_str.pac.prc",
+  "post": null,
+  "md5": "123831299c899073349012827192a4cc"
+ },
+ "port5p_char_sel_cho.pac": {
+  "recipe": "port5p_char_sel_cho.pac.prc",
+  "post": null,
+  "md5": "97f4138e26dc939730fd5f12330d606c"
+ },
+ "port5p_char_sel_luf.pac": {
+  "recipe": "port5p_char_sel_luf.pac.prc",
+  "post": null,
+  "md5": "f359938fe0d995aa03c2653b4ba7c22a"
+ },
+ "port5p_char_sel_nam.pac": {
+  "recipe": "port5p_char_sel_nam.pac.prc",
+  "post": null,
+  "md5": "5abb198a0bd537e6ed18f21f2b470c47"
+ },
+ "port5p_char_sel_nic.pac": {
+  "recipe": "port5p_char_sel_nic.pac.prc",
+  "post": null,
+  "md5": "92a7a47cbe2335160766a89f2ad2544a"
+ },
+ "port5p_char_sel_snj.pac": {
+  "recipe": "port5p_char_sel_snj.pac.prc",
+  "post": null,
+  "md5": "78acf6a41bc49505dfd713e529020fba"
+ },
+ "port5p_char_sel_uso.pac": {
+  "recipe": "port5p_char_sel_uso.pac.prc",
+  "post": null,
+  "md5": "76a8a5b084ce62121b15f86f88efd90b"
+ },
+ "port5p_eng_cho_5p.pac": {
+  "recipe": "port5p_eng_cho_5p.pac.prc",
+  "post": null,
+  "md5": "2e20087a53351bfa6fa76fc8d390d0a2"
+ },
+ "port5p_eng_luf_5p.pac": {
+  "recipe": "port5p_eng_luf_5p.pac.prc",
+  "post": null,
+  "md5": "aec81ba8a2493202c286c6807acf2432"
+ },
+ "port5p_eng_nam_5p.pac": {
+  "recipe": "port5p_eng_nam_5p.pac.prc",
+  "post": null,
+  "md5": "c5b186895bd94b1a5f32d5de4444c238"
+ },
+ "port5p_eng_nic_5p.pac": {
+  "recipe": "port5p_eng_nic_5p.pac.prc",
+  "post": null,
+  "md5": "9dae85ee25bb49a67fd104d986ea941d"
+ },
+ "port5p_eng_snj_5p.pac": {
+  "recipe": "port5p_eng_snj_5p.pac.prc",
+  "post": null,
+  "md5": "8657849f6825a0ef78dd2c8cdb9c0828"
+ },
+ "port5p_eng_uso_5p.pac": {
+  "recipe": "port5p_eng_uso_5p.pac.prc",
+  "post": null,
+  "md5": "343ada3b65d6efe914d39e7dcb5e2eca"
+ },
+ "props5p_lufa_5p.pac": {
+  "recipe": "props5p_lufa_5p.pac.prc",
+  "post": null,
+  "md5": "8706cad66df7d24bb353ccc747ed5784"
+ },
+ "props5p_lufw_5p.pac": {
+  "recipe": "props5p_lufw_5p.pac.prc",
+  "post": null,
+  "md5": "550fc27b15e59501f969a0312c9ed788"
+ },
+ "r116_stock_md5.json": {
+  "recipe": "r116_stock_md5.json.prc",
+  "post": null,
+  "md5": "d713df0cf636a06b93441ce4ab91f2ed"
+ },
+ "r118_stock_md5.json": {
+  "recipe": "r118_stock_md5.json.prc",
+  "post": null,
+  "md5": "c42a59d8683c306a90fc608fcd35c4ce"
+ },
+ "r119_stock_md5.json": {
+  "recipe": "r119_stock_md5.json.prc",
+  "post": null,
+  "md5": "0d702595a2d11dfe5bdc22ebd6cc80f4"
+ },
+ "r119b_stock_md5.json": {
+  "recipe": "r119b_stock_md5.json.prc",
+  "post": null,
+  "md5": "8c5bfec2005c5dbc1667346aa65cd017"
+ },
+ "r129_stock_md5.json": {
+  "recipe": "r129_stock_md5.json.prc",
+  "post": null,
+  "md5": "1cac9c48e4f8e69ff7ef77e3fe6d341c"
+ },
+ "r131_stock_md5.json": {
+  "recipe": "r131_stock_md5.json.prc",
+  "post": null,
+  "md5": "bcbd1ac8f42fa3a3d9274a1bacb0ceef"
+ },
+ "r137_stock_md5.json": {
+  "recipe": "r137_stock_md5.json.prc",
+  "post": null,
+  "md5": "8502cd3623cb8729dfae13c761f93b82"
+ },
+ "r141_stock_md5.json": {
+  "recipe": "r141_stock_md5.json.prc",
+  "post": null,
+  "md5": "8075483b0ba8104ae4992abf377e0d3a"
+ },
+ "r142_stock_md5.json": {
+  "recipe": "r142_stock_md5.json.prc",
+  "post": null,
+  "md5": "7e126a372c0ab91988c11b90f090707c"
+ },
+ "r153_stock_md5.json": {
+  "recipe": "r153_stock_md5.json.prc",
+  "post": null,
+  "md5": "dd4e47ff992edc2fce169e0e83bd7ff0"
+ },
+ "r155_stock_md5.json": {
+  "recipe": "r155_stock_md5.json.prc",
+  "post": null,
+  "md5": "2c20f88579f41c2ed6eae13641369e5b"
+ },
+ "sfx_j_0.pac": {
+  "recipe": "sfx_j_0.pac.prc",
+  "post": null,
+  "md5": "0d38aaa6458bf5981560ff7416b02a87"
+ },
+ "sfx_j_9.pac": {
+  "recipe": "sfx_j_9.pac.prc",
+  "post": null,
+  "md5": "954686b982f9ad6f17eedca46f82d044"
+ },
+ "sfx_pack_r103.bin": {
+  "recipe": "sfx_pack_r103.bin.prc",
+  "post": null,
+  "md5": "551747d120f2f3a792d3294cddac13c0"
+ },
+ "sfx_posters.pkl": {
+  "recipe": "sfx_posters.pkl.prc",
+  "post": null,
+  "md5": "757ae975f7b3a48a60be856708064892"
+ },
+ "smk_jp_1p.gmf": {
+  "recipe": "smk_jp_1p.gmf.prc",
+  "post": null,
+  "md5": "e7cdd7ec08bc8a9f273332249e975232"
+ },
+ "smk_jp_2p.gmf": {
+  "recipe": "smk_jp_2p.gmf.prc",
+  "post": null,
+  "md5": "b045172e254fb8c46775567b879a75b5"
+ },
+ "sp_det_a.pac": {
+  "recipe": "sp_det_a.pac.prc",
+  "post": null,
+  "md5": "f9be676570b7a5878b23b0280dbc09bb"
+ },
+ "sp_det_b.pac": {
+  "recipe": "sp_det_b.pac.prc",
+  "post": null,
+  "md5": "b7335904514ccef2030cf2adde47d8d8"
+ },
+ "sp_dnt.pac": {
+  "recipe": "sp_dnt.pac.prc",
+  "post": null,
+  "md5": "3c423279905ebff1fde467ce758c13b5"
+ },
+ "sp_grk.pac": {
+  "recipe": "sp_grk.pac.prc",
+  "post": null,
+  "md5": "678585ac4fa4c833849db3176030df12"
+ },
+ "sp_mrf_a.pac": {
+  "recipe": "sp_mrf_a.pac.prc",
+  "post": null,
+  "md5": "74ad280ab81d6581e2296f992b9c9be4"
+ },
+ "sp_mrf_b.pac": {
+  "recipe": "sp_mrf_b.pac.prc",
+  "post": null,
+  "md5": "e542ac4e6895970534090b814d6f078a"
+ },
+ "sp_mry_a.pac": {
+  "recipe": "sp_mry_a.pac.prc",
+  "post": null,
+  "md5": "8ba3f746d8f248659df08374befb45f4"
+ },
+ "sp_mry_b.pac": {
+  "recipe": "sp_mry_b.pac.prc",
+  "post": null,
+  "md5": "bfa91b0b3951437ae277265140b19982"
+ },
+ "sp_shp_a.pac": {
+  "recipe": "sp_shp_a.pac.prc",
+  "post": null,
+  "md5": "ed77599c497e0293fcb257160aa6aeeb"
+ },
+ "sp_shp_b.pac": {
+  "recipe": "sp_shp_b.pac.prc",
+  "post": null,
+  "md5": "a49edbf9ee7dc08ec5b5f3dedb656ff4"
+ },
+ "sp_sou.pac": {
+  "recipe": "sp_sou.pac.prc",
+  "post": null,
+  "md5": "9cfb0cda38fe95343110cab329ebec20"
+ },
+ "sp_twn_a.pac": {
+  "recipe": "sp_twn_a.pac.prc",
+  "post": null,
+  "md5": "dcc4453549e8dd4304c0c43f4fc0b56d"
+ },
+ "sp_twn_b.pac": {
+  "recipe": "sp_twn_b.pac.prc",
+  "post": null,
+  "md5": "92033f1c66c6f198dd12577bf7306fbc"
+ },
+ "stage_sel_main.pac": {
+  "recipe": "stage_sel_main.pac.prc",
+  "post": null,
+  "md5": "6e5f1f13cb45738c7bab8d43c4e37062"
+ },
+ "str_pause_eng.bin": {
+  "recipe": "str_pause_eng.bin.prc",
+  "post": null,
+  "md5": "4301b4267f33c43d9a1a34db4781bf53"
+ },
+ "sup_art.bin": {
+  "recipe": "sup_art.bin.prc",
+  "post": null,
+  "md5": "dd922b290903dd19c4cb27973b055e93"
+ },
+ "support_han.pac": {
+  "recipe": "support_han.pac.prc",
+  "post": null,
+  "md5": "d7b4587eb653d93dbed1eded841a1afc"
+ },
+ "support_ice.pac": {
+  "recipe": "support_ice.pac.prc",
+  "post": null,
+  "md5": "df420b2b5a110a3cfb9a2b55f932ca1c"
+ },
+ "support_ice_a.pac": {
+  "recipe": "support_ice_a.pac.prc",
+  "post": null,
+  "md5": "9f13c30dba161300a978d9098b322837"
+ },
+ "support_labels.bin": {
+  "recipe": "support_labels.bin.prc",
+  "post": null,
+  "md5": "78f8faa458bab223a089c288a4d16372"
+ },
+ "support_pol.pac": {
+  "recipe": "support_pol.pac.prc",
+  "post": null,
+  "md5": "f443a838e061e2bfd96e9d3fc1763c29"
+ },
+ "top_main.pac": {
+  "recipe": "top_main.pac.prc",
+  "post": null,
+  "md5": "cba69f2494986685a79650f8c114b19e"
+ },
+ "ult_fxx.pac": {
+  "gen": "mkult.py",
+  "md5": "e4d2e829e24450842c8432181be881e6"
+ },
+ "ult_kjx.pac": {
+  "gen": "mkult.py",
+  "md5": "08c2c88bc647bcc070a67103bcba14be"
+ },
+ "win_art.bin": {
+  "recipe": "win_art.bin.prc",
+  "post": null,
+  "md5": "199ad214ad153a1c57040db310883eb4"
+ },
+ "young_zoro.bin": {
+  "recipe": "young_zoro.bin.prc",
+  "post": null,
+  "md5": "30bcf8de75512185bc062b9d3160d57f"
+ },
+ "smk_char_sel.pac": {
+  "recipe": "smk_char_sel.pac.prc",
+  "post": null,
+  "md5": "4108c7b2bc1cc6661f5bee535dc32155"
+ },
+ "smk_cos6.bin": {
+  "recipe": "smk_cos6.bin.prc",
+  "post": null,
+  "md5": "8fbc74096b103fc53ab180a0d39de020"
+ },
+ "hud_smk_1p_fl.tpl": {
+  "recipe": "hud_smk_1p_fl.tpl.prc",
+  "post": null,
+  "md5": "29b8d5460d4fda0b68ea8d35d7e9af8d"
+ },
+ "hud_smk_1p_fr.tpl": {
+  "recipe": "hud_smk_1p_fr.tpl.prc",
+  "post": null,
+  "md5": "103768747aeeefd1badc959ccd3fa46d"
+ },
+ "hud_smk_2p_fl.tpl": {
+  "recipe": "hud_smk_2p_fl.tpl.prc",
+  "post": null,
+  "md5": "b2f08ecf1817374bb8e07f23c2acfbd1"
+ },
+ "hud_smk_2p_fr.tpl": {
+  "recipe": "hud_smk_2p_fr.tpl.prc",
+  "post": null,
+  "md5": "254ef775afa68805189afe744fe62d5a"
+ },
+ "r159_stock_md5.json": {
+  "recipe": "r159_stock_md5.json.prc",
+  "post": null,
+  "md5": "5e7acde3ab2bca92faf23ef8eebb04b5"
+ },
+ "cos5p_snj_w_5p_a.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "35e9738fa599c93bf44f9727ec780ab3"
+ },
+ "r160_part_md5.json": {
+  "gen": "mkr160taunt.py",
+  "md5": "499e4269f9a674c5d284799a23e73213"
+ },
+ "r160_stock_md5.json": {
+  "gen": "mkr160taunt.py",
+  "md5": "4ebfc385b7cb93780017213b3d23f9bc"
+ },
+ "r160smk_md5.json": {
+  "recipe": "r160smk_md5.json.prc",
+  "post": null,
+  "md5": "96e38927faf2898b92d3d122db8c0e85"
+ },
+ "r160ult_md5.json": {
+  "gen": "mkr160ult.py",
+  "md5": "5ac756cda09b8ecd054c5f38c8fb466f"
+ },
+ "smk_icon6.bin": {
+  "recipe": "smk_icon6.bin.prc",
+  "post": null,
+  "md5": "decfb01e4df8fb6bfed9a3987c2aee40"
+ },
+ "smk_vs1p_t0.bin": {
+  "recipe": "smk_vs1p_t0.bin.prc",
+  "post": null,
+  "md5": "41b0f994aec71bfa53a582ac0b64e1d4"
+ },
+ "smk_vs2p_t0.bin": {
+  "recipe": "smk_vs2p_t0.bin.prc",
+  "post": null,
+  "md5": "d184dd57ee87d8e27674cb05186a553e"
+ },
+ "taunt5p_luf_5p_a.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "db1bb23643bb8176a5d1f6f70cbd5d2f"
+ },
+ "taunt5p_luf_5p_b.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "80208ef7268384271052e0ab798873f2"
+ },
+ "taunt5p_luf_e_5p_a.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "380e8ecb34048226fca03dcde592c893"
+ },
+ "taunt5p_luf_e_5p_b.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "034ff7bf1a6c9759e1a3f97c876953c9"
+ },
+ "taunt5p_snj_5p_a.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "e05d807cd3db7dae094db9e643964abb"
+ },
+ "taunt5p_snj_5p_b.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "7169900296279feca155e8f322c1e45c"
+ },
+ "taunt5p_snj_w_5p_b.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "dc1bcba866596dd72acd91605fdafbc1"
+ },
+ "taunt5p_uso_5p_a.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "a70d9c1c7c614c99e20d1cab51215c9d"
+ },
+ "taunt5p_uso_5p_b.pac": {
+  "gen": "mkr160taunt.py",
+  "md5": "2d56c937d99c980900c6e50e24ebe77e"
+ },
+ "ult5p_lufa.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "a0181f29bde1dfd55fe69c685221d254"
+ },
+ "ult5p_lufa_1p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "011249b0d8c6afa78698bdd7b5efb513"
+ },
+ "ult5p_lufa_2p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "a22c6105a7bad97ebd7702610b3e8d7f"
+ },
+ "ult5p_lufa_3p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "2964c3f068584f12a86e8bc5f10dfb62"
+ },
+ "ult5p_lufa_4p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "5328457a3bb65e04c08e87fb69d3cea9"
+ },
+ "ult5p_lufa_5p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "afdb15c24c99490c32ffa22045fea076"
+ },
+ "ult5p_lufw.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "f64116cc945b1cae63b4ae66ef7d24c4"
+ },
+ "ult5p_lufw_1p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "011249b0d8c6afa78698bdd7b5efb513"
+ },
+ "ult5p_lufw_2p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "a22c6105a7bad97ebd7702610b3e8d7f"
+ },
+ "ult5p_lufw_3p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "2964c3f068584f12a86e8bc5f10dfb62"
+ },
+ "ult5p_lufw_4p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "5328457a3bb65e04c08e87fb69d3cea9"
+ },
+ "ult5p_lufw_5p.pac": {
+  "gen": "mkr160ult.py",
+  "md5": "afdb15c24c99490c32ffa22045fea076"
+ }
+}
