@@ -8,6 +8,15 @@ STOCK = 66
 FIRST_FRAME = 46 + STOCK
 LABELS = 6
 ON, COINS, NO_BUFFS, OFF = range(4)
+ITEM_MAGIC = 0x4954454d
+ROW = 13
+ITEM_PICS = 57
+LABEL_FRAME = 52 + ITEM_PICS
+VALUE_BASE = LABEL_FRAME + 1 - 0x36
+BATTLE = 0x803f85a0
+VERSUS, TOURNAMENT = 1, 4
+KEPT = (0x18, 0x74, 0x7c, 0xd0, 0xd4, 0xd8, 0xdc)
+KEPT_MODE = 0x76c
 PAGE_2 = [30, 31, 28, 29, 26, 27, 32, 33, 34, 35, 36, 37, 23, 25]
 
 
@@ -130,13 +139,37 @@ def guard_character_cancel(D):
 
 
 def install(A, D, go, page):
+    labels = [0]
     def hook(site, expected, name, link=0):
         assert D.u32(site) == expected, hex(site)
         A.lab(name)
         go(site, name, link)
 
     def get_mode(reg):
-        A.la(reg, 'ITEM_MODE')
+        """reg = the choice that holds for this battle: Versus's, Tournament's, or On (changes only reg and cr0)"""
+        labels[0] += 1
+        off, vs, to, end = ('GET%d%s' % (labels[0], k) for k in 'ovte')
+        load_address(reg, BATTLE)
+        A.lwz(reg, 0, reg)
+        A.cmpwi(reg, 0)
+        A.beq(off)
+        A.lwz(reg, 4, reg)
+        A.cmpwi(reg, VERSUS)
+        A.beq(vs)
+        A.cmpwi(reg, TOURNAMENT)
+        A.beq(to)
+        A.lab(off)
+        A.li(reg, ON)
+        A.b(end)
+        A.lab(vs)
+        here(reg, 'SEL_VS')
+        A.b(end)
+        A.lab(to)
+        here(reg, 'SEL_TO')
+        A.lab(end)
+
+    def here(reg, name):
+        A.la(reg, name)
         A.lwz(reg, 0, reg)
 
     def load_address(reg, address):
@@ -145,38 +178,153 @@ def install(A, D, go, page):
 
     A.lab('ITEM_MODE')
     A.raw(ON)
-    A.lab('ITEM_HELD')
-    A.raw(0)
     A.lab('ITEM_POS')
     for value in (.64, .052, .76, .875, .851, .58):
         A.raw(struct.unpack('>I', struct.pack('>f', value))[0])
+    A.raw(ITEM_MAGIC)
+    A.lab('ITEM_ON')
+    A.raw(1)
+    A.lab('SEL_VS')
+    A.raw(ON)
+    A.lab('SEL_TO')
+    A.raw(ON)
+    for tag in ('VS', 'TO'):
+        A.lab('KEPT_' + tag)
+        for _ in range(2 + len(KEPT)): A.raw(0)
 
-    hook(0x801c9760, 0x54c003df, 'ITEM_INPUT')
-    A.or_(11, 28, 29)
-    A.andis_(11, 11, 8)
-    A.la(12, 'ITEM_HELD')
-    A.lwz(0, 0, 12)
-    A.stw(11, 0, 12)
-    A.andc(11, 11, 0)
-    A.cmpwi(11, 0)
-    A.beq('ITEM_RESUME')
-    A.la(12, 'ITEM_MODE')
-    A.lwz(11, 0, 12)
-    A.addi(11, 11, 1)
-    A.andi_(11, 11, 3)
-    A.stw(11, 0, 12)
-    A.stwu(1, -32, 1)
-    for reg in (4, 6, 7):
-        A.stw(reg, reg * 4, 1)
-    A.li(3, 0)
-    A.li(4, 2)
-    A.bl(0x80231a20)
-    for reg in (4, 6, 7):
-        A.lwz(reg, reg * 4, 1)
-    A.addi(1, 1, 32)
-    A.lab('ITEM_RESUME')
-    A.raw(0x54c003df)
-    A.b(0x801c9764)
+    for tag, site in (('VS', 0x801a7d00), ('TO', 0x801a7820)):
+        hook(site, 0x38c00000, 'RESTORE_' + tag)
+        A.la(4, 'KEPT_' + tag)
+        A.lwz(0, 0, 4)
+        A.cmpwi(0, 0)
+        A.beq('RESTORED_' + tag)
+        A.lwz(5, 0x5b54, 3)
+        for k, at in enumerate(KEPT):
+            A.lwz(0, 4 + 4 * k, 4)
+            A.stw(0, at, 5)
+        A.lwz(5, 0x5b50, 3)
+        A.lwz(0, 4 + 4 * len(KEPT), 4)
+        A.stw(0, KEPT_MODE, 5)
+        A.lwz(5, 0x5b54, 3)
+        A.li(0, 1)
+        A.stw(0, 0xcc, 5)
+        A.lab('RESTORED_' + tag)
+        A.raw(0x38c00000)
+        A.b(site + 4)
+
+    hook(0x801a8b28, 0x3c60801b, 'KEEP')
+    A.lwz(3, 0x1c, 31)
+    A.la(4, 'KEPT_VS')
+    A.cmpwi(3, 1)
+    A.beq('KEEP_COPY')
+    A.la(4, 'KEPT_TO')
+    A.cmpwi(3, 3)
+    A.bne('KEEP_END')
+    A.lab('KEEP_COPY')
+    A.lwz(5, 0x5b54, 31)
+    for k, at in enumerate(KEPT):
+        A.lwz(0, at, 5)
+        A.stw(0, 4 + 4 * k, 4)
+    A.lwz(5, 0x5b50, 31)
+    A.lwz(0, KEPT_MODE, 5)
+    A.stw(0, 4 + 4 * len(KEPT), 4)
+    A.li(0, 1)
+    A.stw(0, 0, 4)
+    A.lab('KEEP_END')
+    A.raw(0x3c60801b)
+    A.b(0x801a8b2c)
+
+    def add_row(sel):
+        off = 'NOROW' + sel
+        here(12, 'ITEM_ON')
+        A.cmpwi(12, 0)
+        A.beq(off)
+        A.li(0, ROW)
+        A.stw(0, 0x3d60 + 0x2c * ROW, 3)
+        A.li(0, 1)
+        A.stw(0, 0x3d68 + 0x2c * ROW, 3)
+        A.li(0, LABEL_FRAME)
+        A.stw(0, 0x3b80 + 0x10 * ROW, 3)
+        A.li(0, 0x36)
+        A.stw(0, 0x3b84 + 0x10 * ROW, 3)
+        here(12, sel)
+        A.addi(0, 12, VALUE_BASE)
+        A.stw(0, 0x3b88 + 0x10 * ROW, 3)
+        A.lab(off)
+
+    hook(0x801a82a4, 0x4e800020, 'ROW_VERSUS')
+    add_row('SEL_VS')
+    A.blr()
+    hook(0x801a7bb8, 0x80635b50, 'ROW_TOURNAMENT')
+    add_row('SEL_TO')
+    A.lwz(5, 0x5b50, 3)
+    A.li(0, 0)
+    A.la(4, 'KEPT_TO')
+    A.lwz(12, 0, 4)
+    A.cmpwi(12, 0)
+    A.beq('MODE_SET')
+    A.lwz(12, 4 + 4 * len(KEPT), 4)
+    A.cmpwi(12, 1)
+    A.bne('MODE_SET')
+    A.li(0, 0x30)
+    A.stw(0, 0x3b88 + 0x10 * 1, 3)
+    A.li(0, 5)
+    A.stw(0, 0x3b88 + 0x10 * 3, 3)
+    A.li(0, 1)
+    A.lab('MODE_SET')
+    A.stw(0, KEPT_MODE, 5)
+    A.blr()
+
+    hook(0x801a8b70, 0x28040014, 'ROW_LIST')
+    A.cmpwi(4, ROW)
+    A.bne('LIST_STOCK')
+    A.lwz(0, 0x1c, 31)
+    A.cmpwi(0, 1)
+    A.beq('LIST_OURS')
+    A.cmpwi(0, 3)
+    A.beq('LIST_OURS')
+    A.lab('LIST_STOCK')
+    A.raw(0x28040014)
+    A.b(0x801a8b74)
+    A.lab('LIST_OURS')
+    for k, value in enumerate([VALUE_BASE + m for m in (ON, COINS, NO_BUFFS, OFF)] + [-1]):
+        A.li(0, value)
+        A.stw(0, 0x42bc + 8 * k, 31)
+    A.b(0x801a9114)
+
+    hook(0x801a82c0, 0x28000014, 'ROW_CHOSEN')
+    A.cmpwi(0, ROW)
+    A.bne('CHOSEN_STOCK')
+    A.lwz(3, 0x1c, 31)
+    A.cmpwi(3, 1)
+    A.beq('CHOSEN_VS')
+    A.cmpwi(3, 3)
+    A.beq('CHOSEN_TO')
+    A.lab('CHOSEN_STOCK')
+    A.raw(0x28000014)
+    A.b(0x801a82c4)
+    for tag, sel in (('VS', 'SEL_VS'), ('TO', 'SEL_TO')):
+        A.lab('CHOSEN_' + tag)
+        A.lwz(3, 0x5b44, 31)
+        A.add(3, 3, 3)
+        A.add(3, 3, 3)
+        A.add(3, 3, 3)
+        A.add(3, 3, 31)
+        A.lwz(3, 0x42bc, 3)
+        A.addi(3, 3, -VALUE_BASE)
+        A.la(4, sel)
+        A.stw(3, 0, 4)
+        A.b(0x801a8b28)
+
+    hook(0x801cbb74, 0xd0360004, 'LIST_PLACE')
+    A.lwz(0, 0x34, 22)
+    A.cmpwi(0, VALUE_BASE + ON)
+    A.bne('LIST_PLACED')
+    A.raw(0xc002bb00)
+    A.raw(0xec210028)
+    A.lab('LIST_PLACED')
+    A.raw(0xd0360004)
+    A.b(0x801cbb78)
 
     A.lab('ITEM_DRAW')
     A.lwz(3, 20, 3)
@@ -209,20 +357,16 @@ def install(A, D, go, page):
     A.stw(0, 68, 1)
     A.li(0, 1)
     A.stw(0, 40, 1)
-    for index in range(2):
-        if index == 0:
-            get_mode(4)
-        else:
-            load_address(4, page)
-            A.lwz(4, 0, 4)
-        A.addi(4, 4, FIRST_FRAME + index * 4)
-        A.stw(4, 32, 1)
-        A.la(12, 'ITEM_POS')
-        for field, offset in enumerate((72, 76, 104)):
-            A.lwz(0, 12 * index + field * 4, 12)
-            A.stw(0, 16 + offset, 1)
-        A.addi(3, 1, 16)
-        A.bl(0x801c5ce4)
+    load_address(4, page)
+    A.lwz(4, 0, 4)
+    A.addi(4, 4, FIRST_FRAME + 4)
+    A.stw(4, 32, 1)
+    A.la(12, 'ITEM_POS')
+    for field, offset in enumerate((72, 76, 104)):
+        A.lwz(0, 12 + field * 4, 12)
+        A.stw(0, 16 + offset, 1)
+    A.addi(3, 1, 16)
+    A.bl(0x801c5ce4)
     A.lwz(0, 228, 1)
     A.mtlr()
     A.addi(1, 1, 224)
@@ -244,20 +388,13 @@ def install(A, D, go, page):
     A.addi(1, 1, 32)
     A.blr()
 
-    setup = 0x801ae368
-    branch = D.u32(setup)
-    assert branch >> 26 == 18 and branch & 3 == 1
-    hook(setup, branch, 'ITEM_RESET', 1)
-    A.la(12, 'ITEM_MODE')
-    A.li(0, ON)
-    A.stw(0, 0, 12)
-    A.stw(0, 4, 12)
-    A.b(setup + ((branch & 0x3fffffc) ^ 0x2000000) - 0x2000000)
-
     for site, expected, name in ((0x800bd348, 0x9421ffc0, 'ITEM_PLACES'),
                                  (0x800d34e4, 0x9421fa60, 'ITEM_BARRELS')):
         hook(site, expected, name)
         get_mode(12)
+        if name == 'ITEM_PLACES':
+            A.la(11, 'ITEM_MODE')
+            A.stw(12, 0, 11)
         A.cmpwi(12, OFF)
         A.beqlr()
         A.raw(expected)
@@ -398,11 +535,11 @@ def code(d):
     for a, b in ((0x801f57f0, 0x801f57f4), (0x801f5828, 0x801f582c)):
         D.put(a, 0x3c600000 | h)
         D.put(b, 0x38630000 | l)
-    print('stagemenu: item setting, page number, Arena cursor at %08x (+%d bytes, section %d), %d patches, arena %08x' % (base, len(blob), i, len(patches), base + len(blob)))
+    print('stagemenu: rules rows, page number, Arena cursor at %08x (+%d bytes, section %d), %d patches, arena %08x' % (base, len(blob), i, len(patches), base + len(blob)))
     return d
 
 
-def art(apf):
+def stage_art(apf):
     with open(os.path.join(HERE, 'stage_labels.json'), encoding='utf-8') as f: labels = json.load(f)
     assert len(labels) == LABELS
     with open(apf, 'r+b') as f:
@@ -422,6 +559,148 @@ def art(apf):
         f.seek(0, 2)
         f.write(bytes(max(0, end - f.tell())))
     print('stagemenu: %d labels, stage select pack %d bytes' % (LABELS, len(pack)))
+
+
+def _colour(v):
+    if v & 0x8000: return ((v >> 10 & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v & 31) * 255 // 31, 255)
+    return ((v >> 8 & 15) * 17, (v >> 4 & 15) * 17, (v & 15) * 17, (v >> 12 & 7) * 255 // 7)
+
+
+def _pixels(im):
+    """a picture with a palette of 16 -> {(x, y): palette entry}"""
+    assert im['fmt'] == 8 and im['pal'], 'stagemenu: lettering picture'
+    out, p = {}, 0
+    for ty in range(0, im['h'], 8):
+        for tx in range(0, im['w'], 8):
+            for y in range(ty, ty + 8):
+                for x in range(tx, tx + 8):
+                    if x < im['w'] and y < im['h']: out[x, y] = im['data'][p // 2] >> (0 if p & 1 else 4) & 15
+                    p += 1
+    return out
+
+
+def _letters(im):
+    """the letters of a line, left to right: (left, right, {(x, y): colour}); a letter is its white parts with the edge and shadow nearest to them"""
+    pal = [_colour(c) for c in struct.unpack('>%dH' % (len(im['pal']['data']) // 2), im['pal']['data'])]
+    px = {k: pal[v] for k, v in _pixels(im).items() if pal[v][3]}
+    white = {k for k, c in px.items() if c[3] > 120 and sum(c[:3]) > 380}
+    near = lambda x, y: ((x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b)
+    left, parts = set(white), []
+    while left:
+        todo = [left.pop()]
+        part = set(todo)
+        while todo:
+            for n in near(*todo.pop()):
+                if n in left: left.remove(n); part.add(n); todo.append(n)
+        parts.append(part)
+    merged = []
+    for part in sorted(parts, key=lambda s: min(x for x, y in s)):
+        a, b = min(x for x, y in part), max(x for x, y in part)
+        if merged and a <= merged[-1][1]: merged[-1][1] = max(merged[-1][1], b); merged[-1][2] |= part
+        else: merged.append([a, b, part])
+    owner = {k: n for n, m in enumerate(merged) for k in m[2]}
+    front = list(owner)
+    for _ in range(4):
+        found = {}
+        for k in front:
+            for n in near(*k):
+                if n in px and n not in owner: found.setdefault(n, owner[k])
+        owner.update(found); front = list(found)
+    return [(a, b, {k: px[k] for k, o in owner.items() if o == n}) for n, (a, b, _) in enumerate(merged)]
+
+
+def _line(words, height, like, flush=False):
+    """words = lists of (letter, dy, gap before); -> a picture of `height` with the palette of `like`"""
+    canvas, right = {}, None
+    for w, word in enumerate(words):
+        for i, ((a, b, dots), dy, gap) in enumerate(word):
+            at = 3 if right is None else right + 1 + gap
+            for (x, y), c in dots.items():
+                k = (x - a + at, y + dy)
+                old = canvas.get(k)
+                bright = lambda c: c[3] > 120 and sum(c[:3]) > 380
+                if old is None or (not bright(old) and (bright(c) or c[3] > old[3])): canvas[k] = c
+            right = at + b - a
+    width = (max(x for x, y in canvas) + 4) // 8 * 8 + 8
+    if flush:
+        move = width - 1 - max(x for x, y in canvas)
+        canvas = {(x + move, y): c for (x, y), c in canvas.items()}
+    pal = [_colour(c) for c in struct.unpack('>%dH' % (len(like['pal']['data']) // 2), like['pal']['data'])]
+    clear = next(i for i, c in enumerate(pal) if not c[3])
+    seen = {}
+    def entry(c):
+        if c not in seen: seen[c] = min(range(len(pal)), key=lambda i: sum((a - b) ** 2 for a, b in zip(pal[i], c)))
+        return seen[c]
+    data, p = bytearray(data_size(8, width, height)), 0
+    for ty in range(0, height, 8):
+        for tx in range(0, width, 8):
+            for y in range(ty, ty + 8):
+                for x in range(tx, tx + 8):
+                    v = entry(canvas[x, y]) if (x, y) in canvas else clear
+                    data[p // 2] |= v << (0 if p & 1 else 4); p += 1
+    return dict(w=width, h=height, fmt=8, hdr=like['hdr'], data=bytes(data), pal=like['pal'])
+
+
+def row_pictures(labels, values, helps):
+    """[the label 'Items', then On / Coins Only / No Buffs / Off], the row's help line"""
+    cache = {}
+    def of(images, n):
+        if (id(images), n) not in cache: cache[id(images), n] = _letters(images[n])
+        return cache[id(images), n]
+    def src(images, n, count):
+        s = of(images, n)
+        assert len(s) == count, 'stagemenu: picture %d has %d letters, not %d' % (n, len(s), count)
+        return s
+    item, players, cpu = src(labels, 18, 4), src(labels, 9, 10), src(labels, 1, 13)
+    none, easy, off_, full, big = src(values, 15, 4), src(values, 3, 4), src(values, 32, 3), src(values, 19, 4), src(values, 13, 9)
+
+    def word(*letters, gap=3, first=11):
+        return [(g, dy, first if i == 0 else gap) for i, (g, dy) in enumerate(letters)]
+    V = lambda s, i: (s[i], 0)
+    L = lambda s, i: (s[i], 2)
+    O, n_, o, s_, y, l_, u = V(off_, 0), V(none, 2), V(none, 1), V(easy, 2), V(easy, 3), V(full, 2), V(full, 1)
+    C, i_, f, N, B = L(cpu, 0), L(cpu, 4), L(players, 2), V(none, 0), V(big, 0)
+    label = _line([word(*((g, 0) for g in item), (players[9], 0))], 33, labels[18], flush=True)
+    lines = [[word(O, n_)],
+             [word(C, o, i_, n_, s_), word(O, n_, l_, y)],
+             [word(N, o), word(B, u, f, f, s_)],
+             [word(O, f, f)]]
+    pics = [label] + [_line(w, 36, values[15]) for w in lines]
+
+    number, work, needed = src(helps, 11, len(of(helps, 11))), of(helps, 30), of(helps, 5)
+    kinds = [(work[9], 0, 8), (number[17], 0, 2), (number[3], 0, 2), (needed[24], 0, 2), (number[21], 0, 2)]
+    def stock(part, first):
+        out, last = [], None
+        for g in part:
+            out.append((g, 0, first if last is None else g[0] - last - 1)); last = g[1]
+        return out
+    help_line = _line([stock(number[:9], 0), kinds, stock(number[15:], 8)], 22, helps[11])
+    return pics, help_line
+
+
+def rules_art(apf):
+    with open(apf, 'r+b') as f:
+        o, z = smkmodel.locate(f, 'BTLSET_STR.PAC')
+        f.seek(o)
+        pack = f.read(z)
+        names = ['ENG_STR_BTLSET_%s.TPL' % k for k in ('HELP', 'LABEL', 'ITEM')]
+        helps, labels, values = (tpl_read(small_member(pack, n)) for n in names)
+        assert (len(helps), len(labels), len(values)) == (32, 20, ITEM_PICS), 'stagemenu: BTLSET_STR.PAC has %d / %d / %d pictures' % (len(helps), len(labels), len(values))
+        pics, helps[ROW + 2] = row_pictures(labels, values, helps)
+        for name, images in ((names[0], helps), (names[2], values + pics)):
+            t = tpl_write(images)
+            pack = small_replace(pack, name, t)
+            assert small_member(pack, name) == t
+        f.seek(0, 2)
+        end = smkmodel.put(f, 'BTLSET_STR.PAC', pack, f.tell() + 2047 & ~2047)
+        f.seek(0, 2)
+        f.write(bytes(max(0, end - f.tell())))
+    print('stagemenu: rules row lettering, rules pack %d bytes' % len(pack))
+
+
+def art(apf):
+    stage_art(apf)
+    rules_art(apf)
 
 
 def apply(apf, d):

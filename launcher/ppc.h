@@ -30,7 +30,14 @@ extern uint8_t ram[];
 extern uint8_t mmio[], lcache[];
 extern uint32_t mmio_last, mmio_repeat;
 extern uint32_t trace_ring[1 << 20], trace_n;     /* addresses of the last functions entered */
-#define ENTER(a) (trace_ring[trace_n++ & 0xfffff] = (a))
+#define ENTERED(a) (trace_ring[trace_n++ & 0xfffff] = (a))
+/* The start of every game function (address, its number in the table).  If a mod wants it, the mod runs instead: mods.c */
+extern uint8_t mod_on[];
+#ifdef NO_MODS                               /* only to measure what the check costs */
+#define ENTER(a, n) ENTERED(a)
+#else
+#define ENTER(a, n) do { ENTERED(a); if (__builtin_expect(mod_on[n], 0) && mod_enter(c, n)) return; } while (0)
+#endif
 #include "devices.h"
 extern uint64_t timebase;
 extern uint32_t poll_count;
@@ -42,6 +49,9 @@ void thread_resumed(CPU* c);                     /* interrupts and timers: runti
 #define POLL(c) do { if (!--poll_count) guest_poll(c); } while (0)
 static inline uint64_t mftb(void) { return timebase += 97; }
 typedef void (*guest_fn)(CPU*);
+int mod_enter(CPU* c, int n);                /* mods.c: 1 = a mod did it, 0 = go on with the game's own code */
+int guest_index(uint32_t addr);              /* a function's number, -1 if none starts there */
+extern const int guest_functions;
 void dispatch(CPU* c, uint32_t addr);        /* call through a guest address */
 void trap(CPU* c, uint32_t pc, const char* why);
 const char* guest_name(uint32_t addr);       /* 0 if no function starts there */

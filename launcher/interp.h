@@ -351,7 +351,7 @@ static uint64_t picture_time(uint64_t now) {
     static int rate;
     if (!rate) rate = plat_refresh_rate();
     uint64_t step = 1000000000u / rate, want = was + step;
-    if (shown_rate < rate) return now;            /* a cap of its own: not in step with the screen */
+    if (shown_rate < rate || __atomic_load_n(&sync_mode, __ATOMIC_RELAXED)) return now;            /* a cap of its own: not in step with the screen */
     int64_t off = (int64_t)(now - want), steps = off > 0 ? (off + (int64_t)step / 2) / (int64_t)step : 0;
     if (steps > 4 || off < -(int64_t)step) return was = now;
     want += steps * step;                         /* refreshes that were missed */
@@ -394,7 +394,7 @@ static void* drawer(void* unused) {
         pthread_mutex_lock(&list_mu);
         if (drawer_stop || !interp || waiting || now < due || frames_done < frames_from || (sent_frame == frames_done && complete)) {
             pthread_mutex_unlock(&list_mu);       /* the screen is busy, or there is nothing new to show */
-            plat_sleep_us(500);
+            plat_sleep_us(!waiting && now < due && due - now < 500000 ? (int)((due - now) / 1000) + 1 : 500);
             continue;
         }
         if (card && last->show[2]) {              /* begun only when the screen will take it, so that it shows the moment it is for */

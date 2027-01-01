@@ -1,14 +1,19 @@
 """Launcher for the recompiled game: which disc to play, display settings, controller help, and gamepad pass-through.
 The game is a Windows program of its own (builds/<id>/boot.exe; without the MinGW compiler it is built and run in WSL,
 see run.sh) with its own window; this program starts it, stops it, plays its sound and forwards gamepads to it."""
-import collections, ctypes, glob, json, os, queue, runpy, shlex, subprocess, sys, threading, time, traceback, zlib, struct
+import collections, ctypes, glob, json, os, queue, runpy, shlex, shutil, subprocess, sys, threading, time, traceback, zlib, struct
 import tkinter as tk
 import re, urllib.request, webbrowser
 from tkinter import filedialog, messagebox, ttk
 
+import features_page
 import gamesetup
 import library
 import look
+import memcard
+import mod
+import mods_page
+import play_page
 import sharp
 from games_ui import Games
 from gcadapter import Adapter
@@ -18,7 +23,7 @@ from speaker import Speaker
 
 HERE = gamesetup.HERE
 SETTINGS = os.path.join(HERE, 'launcher.json')
-VERSION = '1.0'                                          # combined program version
+VERSION = '1.2'                                            # combined program version
 SITE = 'https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest'
 LATEST = 'https://api.github.com/repos/SGTgopher/Grand-Adventure-Plus/releases/latest'
 CRASHES = os.path.join(HERE, 'crash_logs')                   # one text file for each crash or freeze, the newest ten
@@ -30,6 +35,8 @@ SCREENS = ['Full screen, widescreen', 'Full screen, 4:3', 'Window, 4:3', 'Window
 WINDOWS = {'4:3': ['640 x 480', '1280 x 960', '1920 x 1440'], '16:9': ['1280 x 720', '1920 x 1080', '2560 x 1440'],
            '21:9': ['1720 x 720', '2560 x 1080', '3440 x 1440']}
 RENDERERS = {'Direct3D 11': 'd3d11', 'Vulkan': 'vulkan', 'OpenGL': 'gl'}       # RENDERER, see gpu.c; the first is the default; read when the game starts
+OUTLINES = {'On': 1, 'Off': 0}                                # the game's dark line around fighters and other models; chosen in the game window's menu
+SYNCS = {'VSync': 0, 'G-Sync / FreeSync': 1, 'Off': 2}        # SYNC, see gpu.c: who waits for whom, the game's pictures and the monitor
 COUNTERS = {'Off': 0, 'Top left': 1, 'Top right': 2, 'Bottom left': 3, 'Bottom right': 4}
 SMOOTH = {'4x': 4, 'Off': 0, '2x': 2, '8x': 8}                # samples a pixel (multisampling)
 # The game itself always runs at 60 steps a second.  Original: its own pictures (30: every second one).  Above that, two ways:
@@ -127,12 +134,15 @@ class App:
             saved = {}
         self.saved = saved
         self.busy, self.done, self.child = False, None, None
-        self.reader = self.speaker = None
+        self.reader = self.speaker = self.picks = self.mods = None
         self.asked, self.again = queue.Queue(), False            # what the game's menu wants of the launcher
         look.dress(root)
         self.window = look.Window(root, (('play', 'Play/Build'), ('graphics', 'Graphics'), ('saves', 'Saves'), ('discs', 'Discs'), ('controller', 'Controller')), self.toggle,
                                   ('Build', lambda: self.games.build_menu()), f'Version {VERSION}', alone=('graphics',))
-        f, g = self.window.page('play'), self.window.page('graphics')
+        outer, g = self.window.page('play'), self.window.page('graphics')
+        self.roll = play_page.Scroll(outer, root, lambda: self.window.chosen == 'play')       # everything about the game, from top to bottom
+        f, foot = self.roll.inner, ttk.Frame(outer)
+        foot.grid(row=1, column=0, columnspan=2, sticky='we', pady=(6, 0))
         self.play, self.log = self.window.button, self.window.log       # the button says Play, then Stop
         self.play['text'] = 'Play'
         for page in (f, g):
@@ -140,7 +150,7 @@ class App:
             page.columnconfigure(1, weight=1)
         self.vars = {}
         for key, choices, default in (('screen', SCREENS, 1), ('res', RESOLUTIONS, 0), ('win', sum(WINDOWS.values(), []), 1), ('rate', RATES, 0), ('own', OWN_CAPS, 0), ('fps', CAPS, 0), ('aa', SMOOTH, 0),
-                                      ('renderer', RENDERERS, 0), ('counter', COUNTERS, 0), ('textures', TEXTURES, 0), ('sound', VOLUMES, 4)):
+                                      ('renderer', RENDERERS, 0), ('counter', COUNTERS, 0), ('textures', TEXTURES, 0), ('sound', VOLUMES, 4), ('outline', OUTLINES, 0), ('sync', SYNCS, 0)):
             names = [n for n in choices if n != SHARP or sharp.have()]
             self.vars[key] = tk.StringVar(value=saved.get(key) if saved.get(key) in names else names[default])
         if saved.get('sound') == 'On':
@@ -152,17 +162,27 @@ class App:
         self.vars['logos'] = tk.BooleanVar(value=saved.get('logos', saved.get('build', 'stock') == 'stock') is True)
         self.rows = {}
         for n, (key, text, note) in enumerate((
-                ('full', 'Display', ''), ('shape', 'Shape', ''), ('win', 'Window size', ''), ('res', 'Resolution', ''), ('aa', 'Edge smoothing', ''),
+                ('full', 'Display', ''), ('win', 'Window size', ''), ('res', 'Resolution', ''), ('aa', 'Edge smoothing', ''),
                 ('rate', 'Frame rate', 'Interpolated: extra pictures are made between the game\'s own 60, everywhere.\n'
                  'Native: in fights the game draws every picture itself; menus and cutscenes stay at 60.'),
                 ('fps', 'Frame cap', f'This monitor shows {monitor_rate()} a second; higher caps are held to that.'),
-                ('renderer', 'Renderer', 'All three look the same. OpenGL is the most work for the graphics card; it is the fallback for the others.'),
+                ('sync', 'Sync', 'G-Sync / FreeSync: turn it on in the graphics driver too. Off: least delay, but the picture can tear.'),
+                ('renderer', 'Renderer', ''),
                 ('counter', 'Frame counter', ''), ('sound', 'Sound', ''))):
             self.rows[key] = look.row(g, n, text, note, gap=(2, 0), pick=lambda v, k=key: self.choose(k, v), explain=self.say)
+        # the shape stands beside the display: the page has no room for another line
+        ttk.Label(g, text='Shape', style='Bold.TLabel').grid(row=0, column=1, sticky='nw', padx=(196, 0), pady=(2, 0))
+        self.rows['shape'] = look.Choice(g, pick=lambda v: self.choose('shape', v), explain=self.say)
+        self.rows['shape'].grid(row=0, column=1, sticky='w', padx=(252, 0))
         self.adapter = Adapter()
-        self.controllers = Controllers(saved.get('controllers'))
+        self.controllers = Controllers(saved.get('controllers'), saved.get('rumble') is not False)
         self.controls = ControllerPage(self.window.page('controller'), self.controllers, self.save)
         self.games = Games(self, f, self.window.page('discs'), self.window.page('saves'))
+        self.picks = features_page.Page(self, play_page.part(f, 20, 'In the game', 'For playing and for a disc image. Changes count from the next start of the game; fixes are always in.'), foot, f)
+        self.mods = mods_page.Page(self, play_page.part(f, 30, 'Mods, only on the PC', 'Never on a disc. Most can be switched while you play.'))
+        self.closed = threading.Event()
+        mod.sweep()
+        threading.Thread(target=mod.watch, args=(lambda: self.mods.active() if self.proc else (), lambda t: [self.lines.put(x) for x in t.splitlines()], self.closed.is_set), daemon=True).start()
         self.show_choices()
         if not library.have_game('stock'):
             self.say('Choose your discs on the Discs tab and press Install. Grand Adventure is needed, the others add to it.')
@@ -186,6 +206,7 @@ class App:
             self.rows['fps'].show(plain(('30', '60')), v['own'])
         else:
             self.rows['fps'].show([(n, 'Monitor' if n == 'Match the monitor' else n, '') for n in near + [cap] * (cap not in near)] + [('more', 'More...', '')], cap)
+        self.rows['sync'].show(plain(SYNCS), v['sync'])
         self.rows['renderer'].show(plain(RENDERERS), v['renderer'])
         self.rows['counter'].show(plain(COUNTERS), v['counter'])
         self.rows['sound'].show(plain(VOLUMES), v['sound'])
@@ -225,7 +246,7 @@ class App:
         look = 0 if s['textures'] == 'Stock' else 2 if s['textures'] == SHARP and sharp.have() else 1
         return {'scale': RESOLUTIONS[s['res']], 'wide': int(not s['screen'].endswith('4:3')), 'w': w, 'h': h, 'full': int(full), 'aa': SMOOTH[s['aa']],
                 'fps': cap, 'show': 30 if s['rate'] == 'Original' and s['own'] == '30' else 60, 'counter': COUNTERS[s['counter']], 'look': look, 'volume': VOLUMES[s['sound']],
-                'native': int(s['rate'] == 'Native')}
+                'native': int(s['rate'] == 'Native'), 'outline': OUTLINES[s['outline']], 'sync': SYNCS[s['sync']]}
 
     def tell_game(self):
         """a setting changed: the running game takes it over"""
@@ -236,12 +257,12 @@ class App:
 
     def told_by_game(self, values):
         """the game's own menu changed a setting: show and remember it"""
-        s = dict(zip(('scale', 'wide', 'w', 'h', 'full', 'aa', 'fps', 'show', 'counter', 'look', 'volume', 'native'), values))
+        s = dict(zip(('scale', 'wide', 'w', 'h', 'full', 'aa', 'fps', 'show', 'counter', 'look', 'volume', 'native', 'outline', 'sync'), values))
         key = lambda table, value: next((k for k, v in table.items() if v == value), None)
         size = f'{s["w"]} x {s["h"]}'
         shape = next((k for k, sizes in WINDOWS.items() if size in sizes), '4:3')
         new = {'screen': f'Full screen, {"widescreen" if s["wide"] else "4:3"}' if s['full'] else f'Window, {shape}', 'win': None if s['full'] else size,
-               'res': key(RESOLUTIONS, s['scale']), 'aa': key(SMOOTH, s['aa']), 'counter': key(COUNTERS, s['counter']), 'sound': key(VOLUMES, s['volume']),
+               'res': key(RESOLUTIONS, s['scale']), 'aa': key(SMOOTH, s['aa']), 'counter': key(COUNTERS, s['counter']), 'sound': key(VOLUMES, s['volume']), 'outline': key(OUTLINES, s.get('outline')), 'sync': key(SYNCS, s.get('sync')),
                'rate': 'Original' if s['show'] == 30 or s['fps'] == 60 else 'Native' if s.get('native') else 'Interpolated',
                'own': '30' if s['show'] == 30 else '60', 'fps': key(CAPS, s['fps']), 'textures': list(TEXTURES)[s['look']]}
         for k, value in new.items():
@@ -304,8 +325,11 @@ class App:
 
     def save(self):
         self.saved['controllers'] = self.controllers.settings()
+        self.saved['rumble'] = self.controllers.rumble_on
         self.saved.update({k: v.get() for k, v in self.vars.items()})
         self.saved.update(self.games.settings())
+        if self.picks and self.mods:
+            self.saved.update(self.picks.kept, mods=self.mods.on, mods_warned=self.mods.warned)
         for old in ('patcher', 'setup', 'generate'):              # settings of earlier versions
             self.saved.pop(old, None)
         with open(SETTINGS, 'w') as f:
@@ -347,17 +371,36 @@ class App:
         if not game:
             return
         code, disc = game
+        mix, own = None, []
+        if disc == library.CURRENT:                          # the game as chosen here; the Engine brings a disc of its own
+            try:
+                mix = self.picks.begin(self.games.vars['intro'].get())
+                mods, own = self.mods.begin()
+            except (OSError, ValueError, AssertionError) as error:
+                self.say(f'STOPPED: {error}')
+                return
         s = {k: v.get() for k, v in self.vars.items()}
         try:
             card = self.games.active_card()
+            if own:                                          # beside the others, but not in their list
+                name = memcard.path(f'{self.games.card.get()} + {" + ".join(own)}').replace('.raw', '.modsave')
+                if not os.path.exists(name):
+                    shutil.copyfile(card, name)
+                    self.say(f'These mods keep a save of their own; it starts as a copy of "{self.games.card.get()}".')
+                card = name
         except (OSError, ValueError) as error:
             self.say(f'STOPPED: save file: {error}')
             return
         self.save()
         now = self.settings_now()
         env = {'PLAY': '1', 'SCALE': now['scale'], 'WINDOW': s['win'].replace(' ', ''), 'WIDE': now['wide'], 'AA': now['aa'], 'FPS': now['fps'], 'NATIVE': now['native'],
-               'RENDERER': RENDERERS[s['renderer']], 'SHOW_FPS': now['show'], 'COUNTER': now['counter'], 'LOOK': now['look'], 'VOLUME': now['volume'], 'LOGOS': int(s['logos']), 'AUTOLOAD': 1,
+               'RENDERER': RENDERERS[s['renderer']], 'SHOW_FPS': now['show'], 'COUNTER': now['counter'], 'LOOK': now['look'], 'VOLUME': now['volume'], 'OUTLINE': now['outline'], 'SYNC': now['sync'], 'LOGOS': int(s['logos']), 'AUTOLOAD': 1,
                'INTRO': int(self.games.vars['intro'].get() != 'none')}
+        if disc == library.CURRENT:
+            env['MODS'] = ';'.join([*(mix[2] if mix else ()), *([mods] if mods else [])])
+            env['MODS_WATCH'] = 1                            # a mod whose source changes is exchanged while playing
+        if self.saved.get('items_off'):
+            env['ITEMS_OFF'] = self.saved['items_off']
         help_line = library.help_line()
         if help_line:
             env['HELPLINE'] = help_line
@@ -392,7 +435,7 @@ class App:
             os.makedirs(os.path.join(HERE, 'screenshots'), exist_ok=True)
             env['VARIANT'] = gamesetup.variant(code)
             env['TITLE'] = self.games.name(self.games.vars['build'].get())    # the game window's heading
-            cmd = [gamesetup.program(), gamesetup.dol(code), disc]
+            cmd = [gamesetup.program(), mix[0] if mix else gamesetup.dol(code), mix[1] if mix else disc]
             env = {**os.environ, **{k: str(v) for k, v in env.items()}}
         else:
             env.update(MEMCARD=shlex.quote(gamesetup.wsl_path(card)), BUILD='game', CODE=code, VARIANT=gamesetup.variant(code),
@@ -407,7 +450,7 @@ class App:
         user32.AllowSetForegroundWindow(self.proc.pid)       # the game window may come to the front
         if speaker:
             threading.Thread(target=self.sound, args=(speaker, self.proc.stderr), daemon=True).start()
-        about = {'build': f"{self.games.vars['build'].get()} ({code})", **{k: s[k] for k in ('screen', 'res', 'win', 'aa', 'rate', 'own', 'fps', 'renderer', 'textures', 'sound')}}
+        about = {'build': f"{self.games.vars['build'].get()} ({code})", **{k: s[k] for k in ('screen', 'res', 'win', 'aa', 'rate', 'own', 'fps', 'sync', 'renderer', 'textures', 'sound')}}
         self.reader = threading.Thread(target=self.read, args=(self.proc, about), daemon=True)
         self.reader.start()
         self.play['text'] = 'Stop'
@@ -421,21 +464,19 @@ class App:
         for raw in proc.stdout:
             line = raw.decode('utf-8', 'replace').replace('\0', '').rstrip()
             if line.startswith('[rumble]'):
-                port = self.controllers.motor_port(int(line.split()[1]))
-                if port is not None:
-                    self.adapter.rumble(port, line.split()[2] == '1')
+                self.controllers.rumble(int(line.split()[1]), line.split()[2] == '1')
                 continue
             word, _, rest = line.partition(' ')
             if word == '[shot]':
                 threading.Thread(target=self.picture, args=(rest.split(),), daemon=True).start()
-            elif word in ('[set]', '[open]', '[restart]'):
+            elif word in ('[set]', '[filter]', '[open]', '[restart]'):
                 self.asked.put((word, rest))
             last.append(f'{time.time() - started:8.1f}  {line}')
             if line.startswith('[host] not responding'):
                 frozen = True
             elif line.startswith('[host] going on'):
                 frozen = False
-            if line.startswith(('[sound]', '[host] window', '[host] frame', '[host] memory', '[host] not responding', '[host] going on', 'STOPPED')) or 'error' in line.lower():
+            if line.startswith(('[sound]', '[host] window', '[host] frame', '[host] memory', '[host] not responding', '[host] going on', '[host] G-Sync', 'STOPPED')) or 'error' in line.lower() or self.mods.speaks(line):
                 self.lines.put(line)
         code = proc.wait()
         if code or frozen:
@@ -479,10 +520,11 @@ class App:
             if self.child and self.child.poll() is None:      # the patcher we started, and its worker processes
                 subprocess.run(['taskkill', '/T', '/F', '/PID', str(self.child.pid)], capture_output=True, creationflags=NOWIN)
         self.stop()
+        self.closed.set()
         if self.reader:
             self.reader.join(2)                               # it may still be writing a crash log
         self.adapter.close()
-        self.controllers.sony.close()
+        self.controllers.close()
         self.root.destroy()
 
     def tick(self):
@@ -491,6 +533,8 @@ class App:
             if isinstance(line, tuple) and line[0] == 'new':
                 if line[1]:
                     self.window.news(f'Version {line[1]} is out: open the download page', lambda: webbrowser.open(SITE))
+            elif isinstance(line, tuple) and line[0] == 'mod':
+                self.mods.compiled(*line[1:])
             elif isinstance(line, tuple):                    # what the Install button says while it works
                 self.games.installbutton['text'] = line[1]
             else:
@@ -499,6 +543,9 @@ class App:
             word, rest = self.asked.get()
             if word == '[set]':
                 self.told_by_game([int(n) for n in rest.split()])
+            elif word == '[filter]':                         # Cheats > Filter items: the kinds that are unchecked, bit n = type 0x1000 + n
+                self.saved['items_off'] = rest
+                self.save()
             elif word == '[open]':
                 os.startfile(os.path.join(HERE, 'screenshots'))
             elif self.proc:
@@ -516,16 +563,19 @@ class App:
             self.proc = None
             self.play['text'] = 'Play'
             self.games.playing = None
+            self.mods.ended()
             self.games.lock(False)
             if self.again:                                   # Restart in the game's menu
                 self.again = False
                 self.root.after(200, self.start)
+        self.picks.tick()
         ports = self.adapter.ports
         previous = self.controllers.active.copy()
         self.controllers.poll(ports)
         muted = self.controls.tick(self.window.chosen == 'controller', self.adapter.state)
         if previous != self.controllers.active:
-            self.adapter.stop_rumble()
+            self.controllers.stop_rumble()
+        self.controllers.shake(self.adapter, muted)
         if self.proc:
             lines = self.controllers.lines(ports, muted)
             for i, line in enumerate(lines):
@@ -533,7 +583,7 @@ class App:
                     self.send(line)
                     self.last[i] = line
         else:
-            self.adapter.stop_rumble()
+            self.controllers.stop_rumble()
         self.root.after(8, self.tick)
 
 
@@ -555,6 +605,12 @@ def lift():
 if __name__ == '__main__':
     if '--lift' in sys.argv:
         sys.exit(lift())
+    if '--features' in sys.argv:         # a disc image without the window: --features ace_jp --off foxy,jaya --iso OUT.iso [--anime]; see features.py.  What it says goes to features.log
+        import features
+        sys.argv = sys.argv[sys.argv.index('--features'):]
+        with open(os.path.join(HERE, 'features.log'), 'w', encoding='utf-8') as sys.stdout:
+            sys.stderr = sys.stdout
+            sys.exit(features.main())
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('GrandAdventurePlus')   # own taskbar icon
     root = tk.Tk()
     if len(sys.argv) == 1:

@@ -90,11 +90,13 @@ void hle_fn_801C8488(CPU* c) {
 void orig_fn_80258EE8(CPU*);
 void orig_fn_80252030(CPU*);
 void real_step(CPU*);
+void mods_step(void);
 int real_skips(void);
 void hle_fn_80258EE8(CPU* c) { if (!real_skips()) orig_fn_80258EE8(c); }
 void hle_fn_80252030(CPU* c) {
     int step = c->lr == 0x8007f3bcu;
     orig_fn_80252030(c);
+    if (step) mods_step();                   /* before the pictures of this step are drawn */
     if (step) real_step(c);
 }
 
@@ -127,12 +129,28 @@ void hle_thunk_FUN_80411aa8(CPU* c) {
     orig_thunk_FUN_80411aa8(c);
 }
 
+/* The sound mode the console is set to (1 = stereo, 0 = mono).  When a save is loaded, 8007621C puts it over the save's own Options > Sound: on a
+   console the two agree, since changing the option also sets the console.  Here the console settings do not outlast the program, so a save set to
+   Mono turned to Stereo.  That one caller gets the option of the save just loaded (its +1840: 1 = mono). */
+void orig_fn_80231208(CPU*);
+void hle_fn_80231208(CPU* c) {
+    if (c->lr == 0x8007625cu) c->r[3] = r32(c, r32(c, c->r[13] - 30640) + 1840) != 1;
+    else orig_fn_80231208(c);
+}
+
+/* The dark line around fighters and other models: a pass over the finished picture, all of it in this one function */
+void orig_fn_802E13F8(CPU*);
+extern int outlines;                         /* gpu.c */
+void hle_fn_802E13F8(CPU* c) { if (__atomic_load_n(&outlines, __ATOMIC_RELAXED)) orig_fn_802E13F8(c); }
+
 /* ---------------------------------------------------------------- cheats (the window's menu): items at the middle of the stage, full special bars.
    A request is taken up by the game's own item spawner, which runs once a step during a fight: a safe place to act. */
 #define CHEAT_LOOT 1                                  /* also in plat.h */
 #define CHEAT_BAR1 2                                  /* also in plat.h; + 1 = player 2 */
 #define ITEM_FIRST 0x1000
 #define ITEM_LAST 0x103f
+#define FILTER_SUPPORT 0x103f                         /* also in plat.h */
+#define FILTER_STAGE 0x103e                           /* also in plat.h */
 static int cheat_wanted;                              /* item type or CHEAT_LOOT; written by the window's thread */
 static unsigned long cheat_asked, cheat_seen;         /* frames: of the request, of the spawner's last step */
 static uint64_t cheat_have;                           /* bit n: this stage can show item ITEM_FIRST + n */
@@ -200,6 +218,271 @@ static int chest_pick(CPU* c) {
     return 0;
 }
 
+/* a call into the game from here, the registers kept */
+static uint32_t game_call(CPU* c, void (*f)(CPU*), uint32_t a, uint32_t b) {
+    CPU saved = *c;
+    uint32_t sp = (c->r[1] - 0x100) & ~31u;
+    w32(c, sp, c->r[1]);
+    c->r[1] = sp, c->r[3] = a, c->r[4] = b;
+    f(c);
+    uint32_t r = c->r[3];
+    *c = saved;
+    return r;
+}
+
+/* ---- Cheats > Filter items: which kinds may turn up.  The game's own lists stay as they are; the draws from them are steered.
+   Left alone: what fighters and stages throw as an attack (a move's bombs, a cannon's), and items asked for with Spawn item. */
+#define BARREL 0x1000
+#define BOX 0x1007
+#define CHEST 0x101a
+#define CONTAINERS (1ull << (BARREL - ITEM_FIRST) | 1ull << (BOX - ITEM_FIRST) | 1ull << (CHEST - ITEM_FIRST))
+#define SUPPORT_BIT (1ull << (FILTER_SUPPORT - ITEM_FIRST))          /* not an item: what beaten support characters drop */
+#define STAGE_BIT (1ull << (FILTER_STAGE - ITEM_FIRST))              /* the same: what the stage itself brings (bringer[], its coins, the rolling barrel) */
+#define STAGE_KINDS (PRIZES | COINS | 1ull << 0x13 | 1ull << 0x19 | 1ull << 0x14 | 1ull << 0x06 | 1ull << 0x05 | 1ull << 0x11)
+#define PRIZES (1ull << 0x16 | 1ull << 0x17 | 1ull << 0x18 | 1ull << 0x23)                    /* the four kinds they can drop (four[]) */
+#define COINS (1ull << (0x101f - ITEM_FIRST) | 1ull << (0x1020 - ITEM_FIRST))
+static uint64_t items_off;                            /* bit n: ITEM_FIRST + n is unchecked; the window's thread writes it */
+
+/* Grand Adventure+ has a setting of its own on stage select (Items: On, Coins Only, No Buffs, Off = 0 to 3); 0 without one.  Where it is kept
+   differs by version: its hook at the start of the item spawner loads it (lis r12, addi r12, lwz r12). */
+int filter_game(void) {
+    #define WORD(a) ((uint32_t)ram[(a) & 0x3ffffff] << 24 | ram[((a) & 0x3ffffff) + 1] << 16 | ram[((a) & 0x3ffffff) + 2] << 8 | ram[((a) & 0x3ffffff) + 3])
+    uint32_t jump = WORD(0x800bd348u), to = 0x800bd348u + (((jump & 0x3fffffc) ^ 0x2000000) - 0x2000000);
+    if (jump >> 26 != 18 || (jump & 3) || to < 0x80003100u || to > 0x81700000u) return 0;
+    uint32_t high = WORD(to), low = WORD(to + 4);
+    if (high >> 16 != 0x3d80 || low >> 16 != 0x398c || WORD(to + 8) != 0x818c0000u) return 0;
+    uint32_t at = (high << 16) + (uint32_t)(int16_t)low;
+    if (at < 0x80003100u || at > 0x81700000u || (at & 3)) return 0;
+    uint32_t mode = WORD(at);
+    return mode < 4 ? (int)mode : 0;
+    #undef WORD
+}
+int filter_shows(int item) { return !(__atomic_load_n(&items_off, __ATOMIC_RELAXED) >> (item - ITEM_FIRST) & 1); }
+/* one of the places this kind comes from is left: a container, or for some kinds a support character or the stage */
+int filter_source(int item) {
+    uint64_t on = ~__atomic_load_n(&items_off, __ATOMIC_RELAXED);
+    uint64_t kind = item ? 1ull << (item - ITEM_FIRST) : ~0ull;
+    return (on & CONTAINERS) || ((on & SUPPORT_BIT) && (kind & PRIZES)) || ((on & STAGE_BIT) && (kind & STAGE_KINDS));
+}
+void filter_toggle(int item) {
+    uint64_t now = __atomic_xor_fetch(&items_off, 1ull << (item - ITEM_FIRST), __ATOMIC_RELAXED);
+    printf("[filter] %llx\n", (unsigned long long)now);           /* the launcher remembers it */
+    fflush(stdout);
+}
+void filter_start(const char* saved) { if (saved) items_off = strtoull(saved, 0, 16); }
+
+/* the kinds that must not turn up now, support characters and the stage aside; without any container nothing does */
+static uint64_t kinds_off(void) {
+    uint64_t off = __atomic_load_n(&items_off, __ATOMIC_RELAXED);
+    return !(off & ~(SUPPORT_BIT | STAGE_BIT)) || filter_game() ? 0 : (off & CONTAINERS) == CONTAINERS ? ~0ull : off;
+}
+/* the same for what beaten support characters drop: they do not need the containers */
+static uint64_t prizes_off(void) {
+    uint64_t off = __atomic_load_n(&items_off, __ATOMIC_RELAXED);
+    return !off || filter_game() ? 0 : off & SUPPORT_BIT ? ~0ull : off & PRIZES;
+}
+/* and for what the stage brings */
+static uint64_t stage_off(void) {
+    uint64_t off = __atomic_load_n(&items_off, __ATOMIC_RELAXED) & ~SUPPORT_BIT;
+    return !off || filter_game() ? 0 : off & STAGE_BIT ? ~0ull : off;
+}
+/* The barrel that rolls down Arabasta is the stage's, not one of the containers: the Barrel check does not touch it */
+static int rolling_off(void) { return stage_off() == ~0ull; }
+static int stage_loot;                                /* what broke is not a container but something of the stage (the rolling barrel) */
+static uint64_t loot_off(void) { return stage_loot ? stage_off() : kinds_off(); }
+static int is_off(CPU* c, uint64_t off, uint32_t item) {
+    if (item == 0x1023) {                             /* in two kinds of battle the game makes dash shoes of the Den Den Mushi (800D1F94) */
+        uint32_t battle = r32(c, r32(c, 0x803f85a0u) + 4);
+        if (battle == 11 || battle == 17) item = 0x1017;
+    }
+    if (item == 0x102a || item == 0x102b) return (off & CONTAINERS) == CONTAINERS;           /* two more the game's own Off counts as containers */
+    return item >= ITEM_FIRST && item <= ITEM_LAST && (off >> (item - ITEM_FIRST) & 1);
+}
+/* one of these (up to a 0) that is allowed, by the PC's own dice; 0 = none */
+static uint32_t one_of(CPU* c, uint64_t off, const uint16_t* kinds) {
+    int left = 0;
+    for (int i = 0; kinds[i]; i++) left += !is_off(c, off, kinds[i]);
+    int at = left ? rand() % left : -1;
+    for (int i = 0; kinds[i]; i++) if (!is_off(c, off, kinds[i]) && !at--) return kinds[i];
+    return 0;
+}
+/* what else but containers brings items: where it makes the object (the lr there) and what it picks from */
+static const uint16_t four[] = {0x1016, 0x1017, 0x1018, 0x1023, 0};
+static const uint16_t foosha[] = {BOX, BARREL, CHEST, 0x1006, 0x1005, 0x1018, 0x1016, 0x1017, 0};
+static const uint16_t chef[] = {0x1013, 0x1016, 0x1017, 0x1018, 0};
+static const uint16_t seven[] = {0x1019, 0x1014, 0x1023, 0x1013, 0x1018, 0x1016, 0x1017, 0};
+static const uint16_t ten[] = {0x1006, 0x1005, 0x1011, 0x1014, 0x1019, 0x1016, 0x1017, 0x1018, 0x1013, 0x1023, 0};
+#define SUPPORT_DROP 0x80121da4u
+static const struct { uint32_t from; const uint16_t* kinds; } bringer[] = {
+    {SUPPORT_DROP, four},         /* 80304B00: a beaten support character */
+    {0x800d69fcu, four},          /* 803035F0: Pell over Arabasta, when hit */
+    {0x800f1c78u, foosha},        /* 8033E878: a figure of Foosha */
+    {0x800d8094u, chef},          /* 8033E520: the chef of Arlong Park */
+    {0x800657ecu, seven},         /* 8033B7B0 */
+    {0x80113a9cu, ten},           /* 8033F9BC */
+};
+
+static uint32_t item_set(CPU* c) { return r32(c, c->r[13] - 0x7660) + 0x40 + 0x100 * r32(c, c->r[13] - 0x7664); }
+
+/* An item place gets something (spawner, place, entry of list 0 or -1 = draw one): the draw is done here, among what is allowed */
+void orig_fn_800BCD80(CPU*);
+void hle_fn_800BCD80(CPU* c) {
+    uint64_t off = kinds_off();
+    if (off) {
+        uint32_t set = item_set(c), n = r16(c, set + 2);
+        if (n > 4) n = 4;
+        if ((int32_t)c->r[5] < 0) {
+            float all = 0, odds[4];
+            for (uint32_t i = 0; i < n; i++) all += odds[i] = is_off(c, off, r32(c, set + 0x60 + 8 * i)) ? 0 : rf(c, set + 0x64 + 8 * i);
+            float at = all * (rand() % 10000) / 10000;
+            for (uint32_t i = 0; i < n; i++) if (odds[i] > 0 && (at -= odds[i]) < 0) { c->r[5] = i; break; }
+        }
+        if (c->r[5] >= n || is_off(c, off, r32(c, set + 0x60 + 8 * c->r[5]))) { c->r[3] = 0; return; }
+    }
+    orig_fn_800BCD80(c);
+}
+
+/* The draw from a container's list (entry getter, count, kind not wanted twice, flags): what is off has no odds while it runs */
+void orig_fn_800C6728(CPU*);
+void hle_fn_800C6728(CPU* c) {
+    uint64_t off = loot_off();
+    uint32_t list = c->r[3] == 0x80129678u ? 0x80 : c->r[3] == 0x80129658u ? 0xc0 : 0, n = c->r[4] & 0xffff, odds[8];
+    if (!off || !list || n > 8) { orig_fn_800C6728(c); return; }
+    list += item_set(c);
+    CPU before = *c;
+    for (uint32_t i = 0; i < n; i++) {
+        odds[i] = r32(c, list + 8 * i + 4);
+        if (is_off(c, off, r32(c, list + 8 * i))) w32(c, list + 8 * i + 4, 0);
+    }
+    orig_fn_800C6728(c);
+    if (c->r[3] == 0xffff || is_off(c, off, c->r[3])) {                /* one kind left, and it was the last one too: again */
+        *c = before;
+        c->r[5] = 0xffff;
+        orig_fn_800C6728(c);
+    }
+    for (uint32_t i = 0; i < n; i++) w32(c, list + 8 * i + 4, odds[i]);
+}
+
+/* A container broke (its kind, place, turn, size, flags).  Its loot was drawn when the one before it broke: drawn again if it is off by now.
+   Nothing left on its list: coins, as with the game's own Coins Only, if they are allowed. */
+void f_800C6728(CPU*);
+void f_80104D18(CPU*);
+void f_80129628(CPU*);
+void f_80129640(CPU*);
+void orig_fn_800C5EF4(CPU*);
+static void drop_loot(CPU* c) {
+    uint64_t off = loot_off();
+    uint32_t battle = r32(c, c->r[13] - 0x77f0);
+    if (!off || battle < 0x80000000u) { orig_fn_800C5EF4(c); return; }
+    int chest = c->r[3] == CHEST;
+    uint32_t ring = battle + (chest ? 0x8ac : 0x8a0), slot = ring + 4 + 4 * ((r32(c, ring) + 1) & 1), was = r32(c, slot);
+    CPU saved = *c;
+    if (was == 0xffff || is_off(c, off, was)) {
+        uint32_t sp = (c->r[1] - 0x100) & ~31u;
+        w32(c, sp, c->r[1]);
+        c->r[1] = sp, c->r[3] = chest ? 0x80129658u : 0x80129678u, c->r[4] = r16(c, item_set(c) + (chest ? 6 : 4)), c->r[5] = 0xffff, c->r[6] = saved.r[7];
+        f_800C6728(c);
+        was = c->r[3];
+        *c = saved;
+        w32(c, slot, was);
+    }
+    orig_fn_800C5EF4(c);
+    if (was != 0xffff || (off & COINS) == COINS || (r32(c, battle + 8) & 4)) return;
+    CPU after = *c;
+    uint32_t low = game_call(c, f_80129640, 0, 0) & 0xff, high = game_call(c, f_80129628, 0, 0) & 0xff, sp = (c->r[1] - 0x100) & ~31u;
+    static const int number[5] = {-26684, -26680, -26768, -26676, -26672};                         /* as at 800C61F4 */
+    w32(c, sp, c->r[1]);
+    c->r[1] = sp, c->r[3] = saved.r[4], c->r[4] = 0x8030340cu, c->r[5] = low, c->r[6] = high, c->r[7] = 1;
+    for (int i = 0; i < 5; i++) c->f[i + 1] = c->ps1[i + 1] = rf(c, c->r[2] + number[i]);
+    f_80104D18(c);
+    *c = after;
+}
+
+void hle_fn_800C5EF4(CPU* c) {
+    int was = stage_loot;
+    stage_loot = c->r[3] != BARREL && c->r[3] != BOX && c->r[3] != CHEST;
+    drop_loot(c);
+    stage_loot = was;
+}
+
+/* Two that hand their new object on without a look (Pell, the figure of Foosha): not run at all when nothing they could bring is allowed */
+void orig_fn_800D6960(CPU*);
+void hle_fn_800D6960(CPU* c) {
+    uint64_t off = stage_off();
+    if (!off || one_of(c, off, four)) orig_fn_800D6960(c);
+}
+void orig_fn_800F1974(CPU*);
+void hle_fn_800F1974(CPU* c) {
+    uint64_t off = stage_off();
+    if (!off || one_of(c, off, foosha)) orig_fn_800F1974(c);
+}
+/* Something is thrown (thrower, where to, from where, kind).  Buggy's men throw silver coins and now and then meat: not when it is off. */
+void orig_fn_800783AC(CPU*);
+void hle_fn_800783AC(CPU* c) {
+    if (c->lr == 0x80106e98u && is_off(c, stage_off(), c->r[6])) return;
+    orig_fn_800783AC(c);
+}
+/* The rolling barrel: one on its way goes on, no new one is made */
+void orig_fn_800D34E4(CPU*);
+void hle_fn_800D34E4(CPU* c) {
+    if (rolling_off() && !r32(c, 0x80363f0cu)) return;
+    orig_fn_800D34E4(c);
+}
+
+/* Coins thrown about: by the stage (its scenery, a coin generator), or by a fighter (the callers in 8003C3C0) */
+static int stage_coins;
+void orig_fn_80105174(CPU*);
+void hle_fn_80105174(CPU* c) {
+    int was = stage_coins;
+    stage_coins = c->lr < 0x8003c3c0u || c->lr > 0x8003d454u;
+    orig_fn_80105174(c);
+    stage_coins = was;
+}
+void orig_fn_8010490C(CPU*);
+void hle_fn_8010490C(CPU* c) {
+    int was = stage_coins;
+    stage_coins = 1;
+    orig_fn_8010490C(c);
+    stage_coins = was;
+}
+/* what is off for an object made at this place */
+static uint64_t place_off(uint32_t from) {
+    if (from == SUPPORT_DROP) return prizes_off();
+    if (from == 0x800c61b8u) return loot_off();
+    int stage = from == 0x800d35f4u || from == 0x800cea98u || from >= 0x80411000u || (from == 0x80104f98u && stage_coins);
+    for (int i = 0; i < (int)(sizeof bringer / sizeof *bringer); i++) stage |= from == bringer[i].from;
+    return stage ? stage_off() : kinds_off();
+}
+
+/* Making an object from a layout record.  The caller (lr) says what it is for; only those that can take "none" get it. */
+void orig_fn_800D1F70(CPU*);
+void hle_fn_800D1F70(CPU* c) {
+    uint32_t from = c->lr, kind = r32(c, c->r[3]);
+    uint64_t off = place_off(from);
+    if (off) {
+        uint32_t other = 0;
+        int refuse = 0;
+        if (from == 0x800d35f4u) refuse = rolling_off();                                 /* the rolling barrel */
+        else if (is_off(c, off, kind)) switch (from) {
+            case 0x80104f98u:                                                                      /* a coin: the other sort */
+                other = kind == 0x101f ? 0x1020 : 0x101f;
+                if (is_off(c, off, other)) other = 0, refuse = 1;
+                break;
+            case 0x80062f74u: case 0x8005da24u:                                                    /* the stage's own layout */
+            case 0x800bcee0u: case 0x800c61b8u:                                                    /* an item place, loot */
+            case 0x800cea98u: refuse = 1; break;                                                   /* what a broken object leaves */
+            default:
+                for (int i = 0; i < (int)(sizeof bringer / sizeof *bringer); i++) if (from == bringer[i].from) { other = one_of(c, off, bringer[i].kinds); refuse = !other; }
+                if (other || refuse) break;
+                /* added stages (Jaya's diver brings a chest): what the game's own filter refuses there */
+                refuse = from >= 0x80411000u && (kind == BARREL || kind == BOX || kind == CHEST || (kind >= 0x1016 && kind <= 0x1018));
+        }
+        if (refuse) { c->r[3] = 0; return; }
+        if (other) w32(c, c->r[3], other);
+    }
+    orig_fn_800D1F70(c);
+}
+
 static void cheat_spawn(CPU* c, int item) {
     /* halfway between where the two fighters start on this stage: the game's table, 0x30 bytes a stage (position and turn of each) */
     uint32_t stage = r32(c, r32(c, 0x803f85a0u) + 16);
@@ -218,6 +501,7 @@ static void cheat_spawn(CPU* c, int item) {
     c->r[3] = record, c->r[4] = pos; f_8010EE34(c);
     c->r[3] = record; f_8010ED34(c);
     wf(c, c->r[3] + 4, 0);
+    c->lr = 0;                                                  /* asked for: no filter */
     c->r[3] = record; f_800D1F70(c);
     printf("[cheat] item %04x at %.1f %.1f %.1f: %s %08x\n", item, rf(c, pos), rf(c, pos + 4), rf(c, pos + 8), c->r[3] ? "made" : "the game made none", c->r[3]);
     *c = saved;
@@ -227,18 +511,6 @@ static void cheat_spawn(CPU* c, int item) {
 static uint32_t fighter_status(CPU* c, int n) {
     uint32_t f = r32(c, c->r[13] - 0x7f88 + 4 * n);
     return f >= 0x80000000u && (r32(c, f + 0x38) & 5) == 5 ? r32(c, f + 0x1e8) : 0;
-}
-
-/* a call into the game from here, the registers kept */
-static uint32_t game_call(CPU* c, void (*f)(CPU*), uint32_t a, uint32_t b) {
-    CPU saved = *c;
-    uint32_t sp = (c->r[1] - 0x100) & ~31u;
-    w32(c, sp, c->r[1]);
-    c->r[1] = sp, c->r[3] = a, c->r[4] = b;
-    f(c);
-    uint32_t r = c->r[3];
-    *c = saved;
-    return r;
 }
 
 /* The bars a fighter can hold: none to three, by the game's count of the pieces (as in 80092A2C) */

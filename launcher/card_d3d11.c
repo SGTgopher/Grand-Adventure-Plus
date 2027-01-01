@@ -7,7 +7,7 @@
 #include <windows.h>
 #include <initguid.h>
 #include <d3d11.h>
-#include <dxgi1_3.h>
+#include <dxgi1_5.h>
 #include <d3dcompiler.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +21,9 @@ static ID3D11DeviceContext* ctx;
 static IDXGISwapChain2* chain;
 static HANDLE turn;                              /* set when the screen takes another picture */
 static int have_turn;
-#define CHAIN_FLAGS DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT
+extern int sync_mode;                            /* gpu.c: 0 VSync, 1 G-Sync / FreeSync, 2 off */
+static int may_tear;                             /* Windows lets pictures go out without waiting for the monitor: what both 1 and 2 need */
+#define CHAIN_FLAGS (DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | (may_tear ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0))
 #define FREE(p) do { if (p) { IUnknown_Release((IUnknown*)(p)); (p) = 0; } } while (0)
 
 static void stop(const char* what, HRESULT hr) {
@@ -512,7 +514,7 @@ static void rescale(unsigned from, unsigned to, int w, int h) {
 /* ---------------------------------------------------------------- to the window */
 static ID3D11RenderTargetView* back;
 static int chain_w, chain_h;
-static double step_least, step_most;
+static double step_least, step_most, step_sum, step_off;
 static LARGE_INTEGER shown_at, ticks;
 static unsigned long_shown, long_late;
 static UINT refresh_was, present_was;
@@ -597,6 +599,35 @@ static void begin_timed(const CardList* now, const CardList* before, float part)
 
 static ID3D11Texture2D* label_tex;
 static ID3D11ShaderResourceView* label_view;
+/* G-Sync works only where the driver has it turned on, and nothing shows whether it does: ask the driver now and then (NVIDIA's NVAPI), and say so when it changes.
+   Only while the game is in front: covered, or left for the launcher, it is always off, and that says nothing */
+static HWND game_window;
+static void gsync_told(void) {
+    static void* (*query)(unsigned);
+    static int (*active)(IUnknown*, void*, BOOL*), (*handle)(IUnknown*, IUnknown*, void**);
+    static int asked, said = -1, wait, no;
+    if (sync_mode != 1) { said = -1, wait = no = 0; return; }
+    if (GetForegroundWindow() != game_window) { wait = no = 0; return; }
+    if (++wait % 180) return;
+    if (!asked++) {
+        HMODULE dll = LoadLibraryA("nvapi64.dll");
+        if (dll) query = (void*(*)(unsigned))(void*)GetProcAddress(dll, "nvapi_QueryInterface");
+        int (*start)(void) = query ? (int (*)(void))query(0x0150e828) : 0;
+        if (start && !start()) handle = (int (*)(IUnknown*, IUnknown*, void**))query(0xfceac864), active = (int (*)(IUnknown*, void*, BOOL*))query(0xe942b0ff);
+    }
+    if (!handle || !active) return;
+    ID3D11Texture2D* t = 0;
+    void* h = 0;
+    BOOL on = 0;
+    if (FAILED(IDXGISwapChain2_GetBuffer(chain, 0, &IID_ID3D11Texture2D, (void**)&t))) return;
+    int ok = !handle((IUnknown*)dev, (IUnknown*)t, &h) && !active((IUnknown*)dev, h, &on);
+    FREE(t);
+    if (!ok) return;
+    no = on ? 0 : no + 1;
+    if (on == said || (!on && no < 4)) return;               /* the menu bar covers it for a moment: that is not worth a word */
+    said = on;
+    printf(on ? "[host] G-Sync is active\n" : "[host] G-Sync is not active, though the game is in front. It has to be on in the NVIDIA Control Panel (Set up G-SYNC, for windowed and full screen mode)\n");
+}
 static int show(int cw, int ch, const CardLabel* label) {
     static const float black[4] = {0, 0, 0, 1};
     if (!have_turn) return 0;
@@ -630,7 +661,8 @@ static int show(int cw, int ch, const CardLabel* label) {
     }
     unbind();
     if (timing) time_card(1), timing = 0;
-    HRESULT hr = IDXGISwapChain2_Present(chain, 1, DXGI_PRESENT_DO_NOT_WAIT);
+    int sync = __atomic_load_n(&sync_mode, __ATOMIC_RELAXED);
+    HRESULT hr = IDXGISwapChain2_Present(chain, !sync, DXGI_PRESENT_DO_NOT_WAIT | (sync && may_tear ? DXGI_PRESENT_ALLOW_TEARING : 0));
     if (hr == DXGI_ERROR_WAS_STILL_DRAWING) return 0;                  /* busy after all (a new size, a sleeping monitor): never wait, the game would */
     if (FAILED(hr)) stop("showing a picture", hr);
     have_turn = 0;
@@ -641,8 +673,12 @@ static int show(int cw, int ch, const CardLabel* label) {
         if (!long_shown || ms < step_least) step_least = ms;
         if (!long_shown || ms > step_most) step_most = ms;
         long_shown++;
+        step_sum += ms;
+        double off = ms - step_sum / long_shown;             /* how uneven they are: the average distance from the average */
+        step_off += off < 0 ? -off : off;
     }
     shown_at = now;
+    gsync_told();
     DXGI_FRAME_STATISTICS f;
     if (IDXGISwapChain2_GetFrameStatistics(chain, &f) == S_OK) {       /* a picture that stayed for more than one refresh */
         if (present_was && f.PresentCount > present_was && f.PresentRefreshCount - refresh_was > f.PresentCount - present_was)
@@ -653,11 +689,11 @@ static int show(int cw, int ch, const CardLabel* label) {
 }
 static void finish(void) { ID3D11DeviceContext_Flush(ctx); }
 static void report(char* t, int max) {
-    snprintf(t, max, "[card] %u pictures, %.1f to %.1f ms apart, %u refreshes missed; the card worked %.1f ms on one (most %.1f); %u draws, %u states (%u by the slow shader), %ld shaders made, %d waiting",
-             long_shown, step_least, step_most, long_late, gpu_count ? gpu_ms / gpu_count : 0, gpu_max, long_draws / (long_shown + 1), long_states / (long_shown + 1), long_slow / (long_shown + 1),
+    snprintf(t, max, "[card] %u pictures, %.1f to %.1f ms apart (uneven by %.1f), %u refreshes missed; the card worked %.1f ms on one (most %.1f); %u draws, %u states (%u by the slow shader), %ld shaders made, %d waiting",
+             long_shown, step_least, step_most, long_shown ? step_off / long_shown : 0, long_late, gpu_count ? gpu_ms / gpu_count : 0, gpu_max, long_draws / (long_shown + 1), long_states / (long_shown + 1), long_slow / (long_shown + 1),
              (long)own_made, (int)(own_asked - own_made));
     long_shown = long_late = long_draws = long_states = long_slow = gpu_count = 0;
-    gpu_ms = gpu_max = 0;
+    gpu_ms = gpu_max = step_sum = step_off = 0;
 }
 
 /* ---------------------------------------------------------------- start */
@@ -690,17 +726,24 @@ static int open_card(void) {
     return 1;
 }
 static void window(void* hwnd) {
+    game_window = hwnd;
     IDXGIFactory2* f = 0;
     IDXGISwapChain1* c = 0;
     IDXGIDevice* dx = 0;
     IDXGIAdapter* ad = 0;
     RECT r;
     GetClientRect(hwnd, &r);
-    chain_w = r.right > 0 ? r.right : win_w, chain_h = r.bottom > 0 ? r.bottom : win_h;
-    DXGI_SWAP_CHAIN_DESC1 d = {chain_w, chain_h, DXGI_FORMAT_R8G8B8A8_UNORM, FALSE, {1, 0}, DXGI_USAGE_RENDER_TARGET_OUTPUT, 3, DXGI_SCALING_STRETCH, DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_ALPHA_MODE_IGNORE, CHAIN_FLAGS};
     MUST(ID3D11Device_QueryInterface(dev, &IID_IDXGIDevice, (void**)&dx), "window");
     MUST(IDXGIDevice_GetAdapter(dx, &ad), "window");
     MUST(IDXGIAdapter_GetParent(ad, &IID_IDXGIFactory2, (void**)&f), "window");
+    IDXGIFactory5* f5 = 0;
+    BOOL tear = 0;
+    if (SUCCEEDED(IDXGIFactory2_QueryInterface(f, &IID_IDXGIFactory5, (void**)&f5))) {
+        if (SUCCEEDED(IDXGIFactory5_CheckFeatureSupport(f5, DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tear, sizeof tear))) may_tear = tear;
+        FREE(f5);
+    }
+    chain_w = r.right > 0 ? r.right : win_w, chain_h = r.bottom > 0 ? r.bottom : win_h;
+    DXGI_SWAP_CHAIN_DESC1 d = {chain_w, chain_h, DXGI_FORMAT_R8G8B8A8_UNORM, FALSE, {1, 0}, DXGI_USAGE_RENDER_TARGET_OUTPUT, 3, DXGI_SCALING_STRETCH, DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_ALPHA_MODE_IGNORE, CHAIN_FLAGS};
     MUST(IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown*)dev, hwnd, &d, 0, 0, &c), "window");
     IDXGIFactory2_MakeWindowAssociation(f, hwnd, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER);
     MUST(IDXGISwapChain1_QueryInterface(c, &IID_IDXGISwapChain2, (void**)&chain), "window");

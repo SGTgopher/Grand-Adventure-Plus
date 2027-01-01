@@ -2,7 +2,7 @@
 Dolphin's setup (Zadig) installs.  Only one program can hold the adapter at a time.
 
 ports[n] is None, or (buttons, stick x, stick y, C x, C y, L, R) as the console's PADRead would give them."""
-import ctypes as C
+import os, ctypes as C
 import threading
 import time
 import winreg
@@ -87,7 +87,7 @@ class Adapter:
         self.thread.start()
 
     def open(self):
-        paths = device_paths()
+        paths = [] if os.environ.get('GA_NO_ADAPTER') else device_paths()        # a test must not take the pads from the game someone is playing
         if not paths:
             self.state = 'not plugged in'
             return False

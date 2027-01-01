@@ -1,0 +1,12 @@
+{
+ "name": "Hard Hits",
+ "author": "Grand Adventure+",
+ "version": "1",
+ "about": "Every blow does double damage.",
+ "editions": [
+  "stock",
+  "two",
+  "ace"
+ ],
+ "own_save": false
+}

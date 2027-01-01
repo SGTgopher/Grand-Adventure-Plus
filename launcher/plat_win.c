@@ -122,7 +122,7 @@ static int is_full, menu_open, bar_on, full_w, full_h;
 static DWORD moved_at;                                       /* full screen: the pointer shows for a moment after it moved */
 static POINT pointer;
 
-enum { M_PAUSE = 1, M_STEP, M_SHOT, M_FOLDER, M_RESTART, M_CLOSE, M_FULL, M_CONTROLS, M_ABOUT, M_VALUE = 100, M_ITEM = 300, M_BAR = 400 };
+enum { M_PAUSE = 1, M_STEP, M_SHOT, M_FOLDER, M_RESTART, M_CLOSE, M_FULL, M_CONTROLS, M_ABOUT, M_VALUE = 100, M_ITEM = 300, M_BAR = 400, M_FILTER = 500 };
 /* Cheats > Spawn item: what the game calls the types (0 = a line).  A stage only has the models of some: the others are grey. */
 static const struct { int type; const char* name; } spawnable[] = {
     {CHEAT_LOOT, "&Random chest contents"}, {0},
@@ -133,6 +133,20 @@ static const struct { int type; const char* name; } spawnable[] = {
     {0x1000, "B&arrel"}, {0x1007, "Bo&x"}, {0x101a, "Treasure &chest"},
 };
 #define SPAWNABLE (int)(sizeof spawnable / sizeof *spawnable)
+/* Cheats > Filter items, checked = it may turn up.  A click leaves the menu open (menu_message). */
+static const struct { int type; const char* name; } filtered[] = {
+    {0x1000, "Barrel"}, {0x1007, "Box"}, {0x101a, "Treasure chest"}, {FILTER_SUPPORT, "Support Drops"}, {FILTER_STAGE, "Stage Items"},
+    {0x1013, "Meat"}, {0x1019, "Toadstool"}, {0x1017, "Shoes"}, {0x1016, "Shield"},
+    {0x1018, "Sword"}, {0x1021, "Bat"}, {0x1022, "Bomb Blade"},
+    {0x1006, "Bomb"}, {0x1014, "Oil"}, {0x1011, "Brazier"}, {0x1005, "Beehive"}, {0x100f, "Gaimon"},
+    {0x1023, "Den Den Mushi"}, {0x1026, "Milky Dial"}, {0x1024, "Gold bars"}, {0x101f, "Silver coin"}, {0x1020, "Gold coin"},
+};
+#define FILTERED (int)(sizeof filtered / sizeof *filtered)
+#define BOXES 5                                              /* the first ones are where items come from */
+enum { M_CONTAINERS = 598, M_CONTENTS };                     /* the two headings */
+static HMENU cheats, filter;
+static int filter_place, chosen;                             /* its line in the Cheats menu; the entry under the mouse in an open menu */
+static HWND tip;
 /* the choices: which setting (SET_.., plat.h) becomes which value */
 static struct { int set, value; } choice[128];
 static int choices;
@@ -182,6 +196,8 @@ static void make_menu(void) {
         pick(r, SET_RATE, native ? RATE_NATIVE : 0, "Match the monitor");
     }
     s = sub(m, "&Textures"); pick(s, SET_LOOK, 0, "Original"); pick(s, SET_LOOK, 1, "Anime Colors"); pick(s, SET_LOOK, 2, "Anime Colors, sharp");
+    s = sub(m, "&Outlines around models"); pick(s, SET_OUTLINE, 1, "On   (the game's own look)"); pick(s, SET_OUTLINE, 0, "Off");
+    s = sub(m, "&Sync"); pick(s, SET_SYNC, 0, "VSync   (in step with the monitor)"); pick(s, SET_SYNC, 1, "G-Sync / FreeSync   (the monitor follows the game)"); pick(s, SET_SYNC, 2, "Off   (least delay, can tear)");
     m = sub(menu, "&Sound");
     pick(m, SET_VOLUME, 0, "Off"); line(m);
     for (int i = 25; i <= 100; i += 25) { snprintf(t, sizeof t, "%d %%", i); pick(m, SET_VOLUME, i, t); }
@@ -189,15 +205,63 @@ static void make_menu(void) {
     s = sub(m, "Spawn &item at the middle of the stage");
     for (int i = 0; i < SPAWNABLE; i++) if (spawnable[i].type) item(s, M_ITEM + i, spawnable[i].name); else line(s);
     line(m);
+    cheats = m, filter_place = GetMenuItemCount(m);
+    filter = sub(m, "&Filter items");
+    for (int i = 0; i < FILTERED; i++) {
+        if (i == BOXES) line(filter);
+        if (!i || i == BOXES) { AppendMenuA(filter, MF_STRING | MF_DISABLED, i ? M_CONTENTS : M_CONTAINERS, i ? "CONTENTS" : "CONTAINERS"); line(filter); }
+        item(filter, M_FILTER + i, filtered[i].name);
+    }
+    line(m);
     s = sub(m, "Fill &special bar");
     item(s, M_BAR, "Player &1"); item(s, M_BAR + 1, "Player &2");
     m = sub(menu, "&Help");
     item(m, M_CONTROLS, "&Controls..."); item(m, M_ABOUT, "&What needs a restart...");
 }
 
+/* 1 = something differs from what the menu showed */
+static int mark_filter(void) {
+    int changed = 0, contents = filter_source(0);
+    UINT state = filter_game() ? MF_GRAYED : MF_ENABLED, was = GetMenuState(cheats, filter_place, MF_BYPOSITION);
+    changed |= (was & MF_GRAYED) != state;
+    EnableMenuItem(cheats, filter_place, MF_BYPOSITION | state);
+    EnableMenuItem(filter, M_CONTENTS, contents ? MF_DISABLED : MF_GRAYED);
+    for (int i = 0; i < FILTERED; i++) {
+        UINT check = filter_shows(filtered[i].type) ? MF_CHECKED : MF_UNCHECKED, on = i < BOXES || filter_source(filtered[i].type) ? MF_ENABLED : MF_GRAYED;
+        changed |= CheckMenuItem(filter, M_FILTER + i, check) != check;
+        changed |= (EnableMenuItem(filter, M_FILTER + i, on) & MF_GRAYED) != on;
+    }
+    return changed;
+}
+/* the words beside a grey "Filter items" while the mouse is on it */
+static void show_tip(HWND owner, int on) {
+    static HFONT font;
+    static const char* words = "Turn off in-game filtering to use";
+    RECT r;
+    if (!on || !GetMenuItemRect(owner, cheats, filter_place, &r)) { if (tip) ShowWindow(tip, SW_HIDE); return; }
+    if (!tip) {
+        NONCLIENTMETRICSA m = {sizeof m};
+        SystemParametersInfoA(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0);
+        font = CreateFontIndirectA(&m.lfMenuFont);
+        tip = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", words, WS_POPUP | WS_BORDER | SS_CENTER | SS_CENTERIMAGE, 0, 0, 10, 10, 0, 0, GetModuleHandleA(0), 0);
+        SendMessageA(tip, WM_SETFONT, (WPARAM)font, FALSE);
+    }
+    HDC dc = GetDC(tip);
+    HGDIOBJ old = SelectObject(dc, font);
+    SIZE s;
+    GetTextExtentPoint32A(dc, words, (int)strlen(words), &s);
+    SelectObject(dc, old);
+    ReleaseDC(tip, dc);
+    MONITORINFO screen = {sizeof screen};
+    GetMonitorInfoA(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &screen);
+    int w = s.cx + 20, h = r.bottom - r.top, x = r.right + 4, y = r.top;
+    if (x + w > screen.rcWork.right) x = r.left - w - 4;
+    SetWindowPos(tip, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
 /* Which cheats can be chosen now; 1 = that differs from what the menu showed */
 static int mark_cheats(void) {
-    int changed = 0;
+    int changed = mark_filter();
     for (int i = 0; i < SPAWNABLE + 2; i++) {
         int bar_entry = i - SPAWNABLE;
         if (bar_entry < 0 && !spawnable[i].type) continue;
@@ -214,6 +278,20 @@ static BOOL CALLBACK redraw_menu(HWND h, LPARAM unused) {
     (void)unused;
     if (GetClassNameA(h, name, sizeof name) && !strcmp(name, "#32768")) InvalidateRect(h, 0, TRUE);
     return TRUE;
+}
+
+/* Messages of an open menu, before it sees them: a click or Enter on an entry of Filter items changes it, and the menu stays open */
+static LRESULT CALLBACK menu_message(int code, WPARAM wp, LPARAM lp) {
+    MSG* m = (MSG*)lp;
+    int mine = code == MSGF_MENU && chosen >= M_FILTER && chosen < M_FILTER + FILTERED;
+    if (mine && (m->message == WM_LBUTTONDOWN || m->message == WM_LBUTTONDBLCLK)) return 1;     /* or the menu goes on waiting for the button to come up, deaf to Esc */
+    if (mine && (m->message == WM_LBUTTONUP || (m->message == WM_KEYDOWN && m->wParam == VK_RETURN))) {
+        filter_toggle(filtered[chosen - M_FILTER].type);
+        mark_filter();
+        EnumThreadWindows(GetCurrentThreadId(), redraw_menu, 0);
+        return 1;
+    }
+    return CallNextHookEx(0, code, wp, lp);
 }
 
 /* the marks, just before a menu opens */
@@ -267,6 +345,7 @@ static void show_title(void) {
 
 static void command(int id) {
     if (id >= M_VALUE && id < M_VALUE + choices) { menu_set(choice[id - M_VALUE].set, choice[id - M_VALUE].value); return; }
+    if (id >= M_FILTER && id < M_FILTER + FILTERED) { filter_toggle(filtered[id - M_FILTER].type); return; }
     if (id == M_BAR || id == M_BAR + 1) { cheat_item(CHEAT_BAR1 + id - M_BAR); return; }
     if (id >= M_ITEM && id < M_ITEM + SPAWNABLE) { cheat_item(spawnable[id - M_ITEM].type); return; }
     switch (id) {
@@ -287,7 +366,7 @@ static void command(int id) {
         break;
     case M_ABOUT:
         MessageBoxA(window, "Everything in this menu changes at once.\n\nThese are chosen in the launcher and need a restart (Game > Restart the game):\n\n"
-                    "-  Version (Stock, Grand Adventure+, Saving Ace)\n-  Renderer\n-  Voices\n-  Opening movie\n-  Developer credits\n-  Save file", "What needs a restart", MB_OK);
+                    "-  Version, characters, stages, costumes and options\n-  Renderer\n-  Voices\n-  Opening movie\n-  Developer credits\n-  Save file", "What needs a restart", MB_OK);
     }
 }
 
@@ -297,8 +376,15 @@ static LRESULT CALLBACK events(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_COMMAND: if (!lp) command(LOWORD(wp)); return 0;
     case WM_INITMENU: mark_menu(); return 0;
+    case WM_MENUSELECT: {
+        UINT flags = HIWORD(wp);
+        int closed = flags == 0xffff && !lp;
+        chosen = closed || (flags & (MF_POPUP | MF_GRAYED | MF_DISABLED)) ? 0 : LOWORD(wp);
+        show_tip(h, !closed && (HMENU)lp == cheats && (flags & MF_POPUP) && (flags & MF_GRAYED) && LOWORD(wp) == filter_place);
+        return 0;
+    }
     case WM_ENTERMENULOOP: menu_open = 1; plat_focus_lost(); return 0;
-    case WM_EXITMENULOOP: menu_open = 0; if (h == bar) SetForegroundWindow(window); return 0;
+    case WM_EXITMENULOOP: menu_open = chosen = 0; show_tip(h, 0); if (h == bar) SetForegroundWindow(window); return 0;
     case WM_CLOSE: fflush(stdout); _exit(0);
     }
     /* a menu held open while a fight starts or ends: the cheats follow (the timer runs in the menu's own loop too) */
@@ -358,6 +444,7 @@ static DWORD WINAPI window_thread(void* unused) {
     if (!window || !bar) { puts("STOPPED: cannot open a window"); exit(1); }
     set_window(start.w, start.h, start.full);
     SetTimer(window, 1, 50, 0);
+    SetWindowsHookExA(WH_MSGFILTER, menu_message, 0, GetCurrentThreadId());
     SetEvent(start.ready);
     MSG m;
     while (GetMessageA(&m, 0, 0, 0) > 0) {

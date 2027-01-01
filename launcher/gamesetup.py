@@ -7,8 +7,8 @@ FROZEN = getattr(sys, 'frozen', False)                       # running as Grand 
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DISTRO = 'Ubuntu-24.04'
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-SOURCES = ['boot.c', 'hle.c', 'runtime.c', 'audio.c', 'gx.c', 'input.c', 'prof.c', 'exi.c', 'realdraw.c']
-HEADERS = ['ppc.h', 'devices.h', 'runtime.h', 'input.h', 'player_gl.h', 'plat.h', 'interp.h', 'mesh.h', 'special.h', 'sound_store.h', 'card.h', 'card_shaders.h', 'card_spirv.h', 'card_vk.h', 'texpack.h', 'diffs.h', 'xxh64.h']
+SOURCES = ['boot.c', 'hle.c', 'runtime.c', 'audio.c', 'gx.c', 'input.c', 'prof.c', 'exi.c', 'realdraw.c', 'mods.c']
+HEADERS = ['ppc.h', 'devices.h', 'runtime.h', 'input.h', 'player_gl.h', 'plat.h', 'interp.h', 'mesh.h', 'special.h', 'sound_store.h', 'card.h', 'card_shaders.h', 'card_spirv.h', 'card_vk.h', 'texpack.h', 'diffs.h', 'xxh64.h', 'ga_api.h', 'wrapped.h']
 
 
 def compiler():
@@ -43,6 +43,19 @@ FLAGS = '-O1 -foptimize-sibling-calls -ffp-contract=off -fno-strict-aliasing -U_
 # by where a thread's stack happens to begin.  The assembler makes those moves the kind that takes any address.
 FAST = ['-O3', '-march=native', '-ffast-math', '-Wa,-muse-unaligned-vector-move']
 LINK = ['-static', '-Wl,--stack,16777216', '-lopengl32', '-ld3d11', '-ldxgi', '-ld3dcompiler_47', '-lgdi32', '-luser32', '-lwinmm', '-lpthread', '-lm']
+
+
+def link_mods(folder):
+    """for the linker: mods.c comes between hle.c and the game functions it lies around; everything is exported, so that the switches' libraries
+    (switchlib.py) can call and be called like the game's own code: folder/boot.a says how"""
+    with open(os.path.join(HERE, 'wrapped.h')) as f:
+        names = re.findall(r'X\((\w+),', f.read())
+    with open(os.path.join(HERE, 'hle.txt')) as f:
+        if names != [n[1:] for n in f.read().split() if n[0] == '+']:
+            raise RuntimeError('wrapped.h does not fit hle.txt')
+    return [*(f'-Wl,--wrap=orig_{n}' for n in names), '-Wl,--export-all-symbols', '-Wl,--out-implib,' + os.path.join(folder, 'boot.a')]
+
+
 # names the host code needs the addresses of
 WANT = ('sin cos tan atan asin acos log sqrt floor atan2 pow strlen strcpy strcmp strcat strrchr memmove qsort atoi '
         'sprintf SelectThread InterruptHandlerTable OSDisableScheduler OSEnableScheduler __OSReschedule '
@@ -175,6 +188,7 @@ def build(dols, stock, say=print):
         say('The program already has this code.')
         if gcc:
             shutil.copy(program(), new)
+            shutil.copy(os.path.join(GAME, 'boot.a'), new)
     else:
         say('Compiling changed files...')
         native_compile(gcc, new, say) if gcc else wsl_compile(out, say)
@@ -289,7 +303,7 @@ def native_compile(gcc, folder, say=print):
     with concurrent.futures.ThreadPoolExecutor(max(1, int(workers)) if workers.isdigit() else 1) as pool:
         objects = list(pool.map(one, jobs))
     say('Compiled %d, reused %d. %s' % (len(compiled), len(jobs) - len(compiled), ', '.join(sorted(compiled))))
-    r = subprocess.run([gcc, *objects, '-o', os.path.join(folder, 'boot.exe'), *LINK], capture_output=True, text=True, creationflags=NOWIN)
+    r = subprocess.run([gcc, *objects, *link_mods(folder), '-o', os.path.join(folder, 'boot.exe'), *LINK], capture_output=True, text=True, creationflags=NOWIN)
     if r.returncode:
         raise RuntimeError('linking failed:\n' + r.stderr[-2000:])
     shutil.rmtree(obj, ignore_errors=True)

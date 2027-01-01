@@ -35,6 +35,7 @@ void read_launcher(void) {
         while ((nl = strchr(buf, '\n'))) {
             *nl = 0;
             if (buf[0] == 'Q') { fflush(stdout); _exit(0); }   /* other threads are drawing: no tidy-up */
+            if (buf[0] == 'M') { void mods_switch(const char*); mods_switch(buf + 1); }
             if (buf[0] == 'S') { void gpu_settings(const char*); gpu_settings(buf + 1); }
             unsigned b; int v[6];
             if (sscanf(buf, "P %x %d %d %d %d %d %d", &b, v, v + 1, v + 2, v + 3, v + 4, v + 5) == 7)
@@ -108,16 +109,24 @@ void hle_PADRead(CPU* c) {
     c->r[3] = 0;
 }
 
+static int motor[4];
+static void tell_motor(int port, int on) {
+#ifdef PLAT
+    plat_rumble(port, on);
+#else
+    printf("[rumble] %d %d\n", port, on);
+#endif
+}
+/* the game is held (Pause in the window's menu): controllers do not go on shaking meanwhile */
+void motors_hold(int hold) {
+    for (int port = 0; port < 4; port++) if (motor[port]) tell_motor(port, !hold);
+}
+
 void hle_PADControlMotor(CPU* c) {           /* port, command: 0 stop, 1 rumble, 2 stop hard */
-    static int motor[4];
     uint32_t port = c->r[3];
     int on = c->r[4] == 1;
     if (port < 4 && motor[port] != on && getenv("PLAY")) {
         motor[port] = on;
-#ifdef PLAT
-        plat_rumble(port, on);
-#else
-        printf("[rumble] %u %d\n", port, on);
-#endif
+        tell_motor(port, on);
     }
 }

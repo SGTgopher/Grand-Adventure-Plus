@@ -1,8 +1,28 @@
 """Player assignment, live pad check and per-player button capture."""
+import math
 import time
 from tkinter import ttk
 import look
 from gamepads import DEFAULT, GC, LABELS
+
+
+ARROWS = '→↗↑↖←↙↓↘'
+
+
+class Direction:
+    """a stick as an arrow that stands still: a stick at rest wobbles a little, and one held between two directions does too"""
+    def __init__(self):
+        self.at = None
+
+    def read(self, x, y):
+        far = math.hypot(x, y)
+        if far < (15 if self.at is not None else 25):
+            self.at = None
+            return ''
+        angle = math.degrees(math.atan2(y, x)) % 360
+        if self.at is None or abs((angle - self.at * 45 + 180) % 360 - 180) > 32:    # past the border (22.5) by a good way
+            self.at = round(angle / 45) % 8
+        return ARROWS[self.at]
 
 
 class ControllerPage:
@@ -14,6 +34,7 @@ class ControllerPage:
         self.suppressed = set()
         self.last_devices = None
         self.last_live = [None, None]
+        self.sticks = [(Direction(), Direction()) for _ in range(2)]
         self.selectors, self.live, self.keys = [], [], {}
         frame.columnconfigure(0, weight=1)
         players = ttk.Frame(frame)
@@ -40,6 +61,11 @@ class ControllerPage:
         self.cancel = ttk.Button(bar, text='Cancel', command=self.stop_capture)
         self.cancel.grid(row=0, column=2, padx=6)
         ttk.Button(bar, text='Reset buttons', command=self.reset).grid(row=0, column=3)
+        ttk.Label(players, text='Rumble', style='Bold.TLabel').grid(row=2, column=0, sticky='w', padx=(0, 10))
+        self.shake = look.Choice(players, self.rumble)
+        self.shake.grid(row=2, column=1, sticky='w', pady=3)
+        ttk.Label(players, style='Small.TLabel', text='Also turn on 1P / 2P Rumble Feature in the game\'s Options.').grid(
+            row=2, column=2, columnspan=2, sticky='w', padx=8)
         buttons = ttk.Frame(frame)
         buttons.grid(row=3, column=0, sticky='ew', pady=(6, 4))
         for col in (1, 3):
@@ -65,7 +91,13 @@ class ControllerPage:
         self.tabs.show([(0, 'Player 1 buttons', ''), (1, 'Player 2 buttons', '')], player)
         self.stop_capture()
 
+    def rumble(self, on):
+        self.pads.set_rumble(on)                             # turned on: the players' pads shake for a moment
+        self.refresh()
+        self.save()
+
     def refresh(self):
+        self.shake.show([(True, 'On', ''), (False, 'Off', '')], self.pads.rumble_on)
         values = list(dict.fromkeys(['Auto', 'Off', *self.pads.devices, *self.pads.players]))
         for i, box in enumerate(self.selectors):
             box.configure(values=values)
@@ -152,11 +184,12 @@ class ControllerPage:
             state = devices.get(name)
             if state:
                 labels = {v: k for k, v in DEFAULT.items()} if name.startswith('GameCube') else LABELS
-                inputs = ' + '.join(labels[k] for k in LABELS if k in state.held)
-                if not inputs and any(state.sticks):
-                    x, y, rx, ry = state.sticks
-                    inputs = f'Left {x}, {y}   Right {rx}, {ry}'
-                text = inputs or name
+                parts = [labels[k] for k in LABELS if k in state.held]
+                for stick, what, at in zip(self.sticks[i], ('Stick', 'C-stick'), (0, 2)):
+                    arrow = stick.read(*state.sticks[at:at + 2])
+                    if arrow:
+                        parts.append(f'{what} {arrow}')
+                text = f'{name}:  {" + ".join(parts)}' if parts else name      # the name always stays
             elif self.pads.players[i] == 'Off':
                 text = 'Keyboard only' if i == 0 else 'Disabled'
             else:

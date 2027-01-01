@@ -31,7 +31,7 @@ typedef struct { VkStructureType sType; const void* pNext; VkFlags flags; } Surf
 #define FN(F) \
     F(vkDestroyInstance) F(vkEnumeratePhysicalDevices) F(vkGetPhysicalDeviceProperties) F(vkGetPhysicalDeviceQueueFamilyProperties) F(vkGetPhysicalDeviceMemoryProperties) \
     F(vkGetPhysicalDeviceFeatures2) F(vkGetPhysicalDeviceFormatProperties) F(vkEnumerateDeviceExtensionProperties) F(vkCreateDevice) F(vkGetDeviceProcAddr) \
-    F(vkGetPhysicalDeviceSurfaceSupportKHR) F(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) F(vkGetPhysicalDeviceSurfaceFormatsKHR) F(vkGetDeviceQueue) F(vkDeviceWaitIdle) \
+    F(vkGetPhysicalDeviceSurfaceSupportKHR) F(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) F(vkGetPhysicalDeviceSurfaceFormatsKHR) F(vkGetPhysicalDeviceSurfacePresentModesKHR) F(vkGetDeviceQueue) F(vkDeviceWaitIdle) \
     F(vkCreateBuffer) F(vkDestroyBuffer) F(vkGetBufferMemoryRequirements) F(vkBindBufferMemory) F(vkCreateImage) F(vkDestroyImage) F(vkGetImageMemoryRequirements) F(vkBindImageMemory) \
     F(vkCreateImageView) F(vkDestroyImageView) F(vkAllocateMemory) F(vkFreeMemory) F(vkMapMemory) F(vkCreateSampler) F(vkCreateShaderModule) F(vkCreateDescriptorSetLayout) \
     F(vkCreatePipelineLayout) F(vkCreatePipelineCache) F(vkCreateGraphicsPipelines) F(vkCreateDescriptorPool) F(vkResetDescriptorPool) F(vkAllocateDescriptorSets) F(vkUpdateDescriptorSets) \
@@ -756,6 +756,18 @@ static LARGE_INTEGER shown_at;
 static double step_least, step_most;
 static unsigned long_shown, long_late, long_skipped;
 
+/* VSync: in turn, at the monitor's pace.  G-Sync / FreeSync and off: at once; the first of these the driver has */
+extern int sync_mode;                            /* gpu.c */
+static int chain_sync;
+static VkPresentModeKHR present_mode(void) {
+    static const VkPresentModeKHR want[] = {VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR};
+    VkPresentModeKHR have[16];
+    uint32_t n = 16;
+    chain_sync = __atomic_load_n(&sync_mode, __ATOMIC_RELAXED) != 0;
+    if (chain_sync && vkGetPhysicalDeviceSurfacePresentModesKHR(phys, surface, &n, have) >= 0)
+        for (int k = 0; k < 2; k++) for (uint32_t i = 0; i < n; i++) if (have[i] == want[k]) return want[k];
+    return VK_PRESENT_MODE_FIFO_KHR;
+}
 /* a new one: the window has another size.  0 = there is nothing to show in (minimised) */
 static int make_chain(void) {
     VkSurfaceCapabilitiesKHR c;
@@ -766,7 +778,7 @@ static int make_chain(void) {
     VkSwapchainKHR old = chain;
     VkSwapchainCreateInfoKHR s = {VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = surface, .minImageCount = c.minImageCount < 2 ? 2 : c.minImageCount, .imageFormat = chain_format, .imageColorSpace = chain_space,
                                   .imageExtent = c.currentExtent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, .preTransform = c.currentTransform, .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-                                  .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = 1, .oldSwapchain = old};
+                                  .presentMode = present_mode(), .clipped = 1, .oldSwapchain = old};
     if (s.minImageCount < 3 && (!c.maxImageCount || c.maxImageCount >= 3)) s.minImageCount = 3;
     chain = 0;
     int r = vkCreateSwapchainKHR(dev, &s, 0, &chain);
@@ -792,6 +804,7 @@ static int make_chain(void) {
 /* the picture before this one is on the screen, and there is a place for the next */
 static int ready(int ms) {
     if (have_turn) return 1;
+    if (chain && chain_sync != (__atomic_load_n(&sync_mode, __ATOMIC_RELAXED) != 0)) chain_old = 1;
     if ((!chain || chain_old) && !make_chain()) { if (ms) Sleep(ms); return 0; }
     if (vkWaitForPresentKHR && shown_id) {
         int r = vkWaitForPresentKHR(dev, chain, shown_id, ms * 1000000ull);

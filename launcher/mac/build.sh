@@ -45,7 +45,7 @@ if [ $ok != 0 ]; then echo "  FAILED: $1"; head -30 "$1.log"; exit 255; fi
 mv "$1.part" "$1.o"
 echo "  $1"
 END
-OWN="gpu.c $WINDOW_FILE boot.c hle.c runtime.c audio.c gx.c input.c prof.c exi.c realdraw.c plat_posix.c"
+OWN="gpu.c $WINDOW_FILE boot.c hle.c runtime.c audio.c gx.c input.c prof.c exi.c realdraw.c mods.c plat_posix.c"
 echo "Compiling (once for all games and voices; about 30 parts, several minutes)..."
 START=$(date +%s)
 # the short parts first, so that a problem shows at once

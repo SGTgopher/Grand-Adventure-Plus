@@ -1,0 +1,12 @@
+{
+ "name": "Life Steal",
+ "author": "Grand Adventure+",
+ "version": "1",
+ "about": "Whoever lands a blow heals a quarter of the damage.",
+ "editions": [
+  "stock",
+  "two",
+  "ace"
+ ],
+ "own_save": false
+}

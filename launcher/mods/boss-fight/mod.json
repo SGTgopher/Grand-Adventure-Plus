@@ -1,0 +1,12 @@
+{
+ "name": "Boss Fight",
+ "author": "Grand Adventure+",
+ "version": "1",
+ "about": "Versus: player 2 is a boss. Half damage to it, double damage while it rages, and one minute to win.",
+ "editions": [
+  "stock",
+  "two",
+  "ace"
+ ],
+ "own_save": false
+}

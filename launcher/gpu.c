@@ -251,13 +251,14 @@ static int env_int(const char* name, int def, int lo, int hi) {
 }
 
 /* What the launcher's Graphics page and Textures choose.  It can change while the game runs: gpu_settings, settings_apply */
-typedef struct { int scale, wide, w, h, full, aa, fps, show, counter, look, volume, native; } Settings;      /* look: 0 the game's textures, 1 recoloured, 2 and pictures;
+typedef struct { int scale, wide, w, h, full, aa, fps, show, counter, look, volume, native, outline, sync; } Settings;      /* sync: 0 VSync, 1 G-Sync / FreeSync, 2 off; look: 0 the game's textures, 1 recoloured, 2 and pictures;
    native: above 60 the game draws every picture itself, in fights (realdraw.c); else pictures are made in between (interp.h) */
 static Settings now_set, new_set;
 static int set_waiting;
 static pthread_mutex_t set_mu = PTHREAD_MUTEX_INITIALIZER;
 static int window_size[2] = {1280, 720};         /* the last one that was not full screen */
 static int shot_wanted;
+int outlines = 1;                                /* the game's dark line around models is drawn (hle.c) */
 extern int volume, paused, pause_steps;          /* audio.c, runtime.c */
 
 static void set_look(int look) {
@@ -282,14 +283,19 @@ static void set_sizes(const Settings* s) {
     fb_h = (int)(EFB_H * ky + 0.5f);
 }
 
+/* What the threads that show pictures go by: 0 = in step with the monitor (VSync), 1 = the monitor follows the pictures (G-Sync, FreeSync), 2 = at once */
+int sync_mode;
 extern volatile int real_cap;                    /* realdraw.c: pictures a second, 0 = off */
 static int later_always;                         /* the game never waits for the drawing (LATER) */
 /* FPS: the most pictures a second; 0 = the monitor's rate */
 static void set_rate(const Settings* s) {
     show_every = s->show <= 30 ? 2 : 1, shown_rate = 60, step_ns = 0;
 #if defined _WIN32 || defined PLAT
-    int refresh = plat_refresh_rate(), cap = s->fps;
-    if (!cap || cap > refresh) cap = refresh;
+    int refresh = plat_refresh_rate(), cap = s->fps, sync = s->sync, most = refresh;
+    if (sync == 1 && refresh > 62) most = refresh - (refresh * refresh + 1800) / 3600;       /* 97 of 100: always a little slower than the monitor can, or it is back to VSync or tears */
+    else if (sync == 1) sync = 0;                                                             /* the game's own 60 are all it can show */
+    if (!cap || cap > most) cap = most;
+    __atomic_store_n(&sync_mode, sync, __ATOMIC_RELAXED);
     interp = cap > 60 && !s->native;
     real_cap = cap > 60 && s->native ? cap : 0;
     if (real_cap) shown_rate = cap;
@@ -298,7 +304,7 @@ static void set_rate(const Settings* s) {
         show_every = 1;
         shown_rate = cap;
         /* at the monitor's own rate it sets the pace; but one that is asleep takes pictures without end */
-        step_ns = cap < refresh ? 1000000000u / cap : 800000000u / refresh;
+        step_ns = cap < refresh || sync ? 1000000000u / cap : 800000000u / refresh;
     }
 #endif
 }
@@ -330,7 +336,7 @@ static void set_targets(void) {
     }
 }
 
-/* "S scale wide w h full aa fps show counter look volume native" from the launcher (game thread); w = 0: the screen's size */
+/* "S scale wide w h full aa fps show counter look volume native outline sync" from the launcher (game thread); w = 0: the screen's size */
 static void settings_take(const Settings* s) {
     pthread_mutex_lock(&set_mu);
     new_set = *s;
@@ -338,14 +344,15 @@ static void settings_take(const Settings* s) {
     if (!s->full) window_size[0] = s->w, window_size[1] = s->h;
     pthread_mutex_unlock(&set_mu);
     volume = s->volume;
+    __atomic_store_n(&outlines, s->outline, __ATOMIC_RELAXED);
 }
 void gpu_settings(const char* line) {
-    Settings s = {0};
-    if (sscanf(line, "%d %d %d %d %d %d %d %d %d %d %d %d", &s.scale, &s.wide, &s.w, &s.h, &s.full, &s.aa, &s.fps, &s.show, &s.counter, &s.look, &s.volume, &s.native) < 11) return;
+    Settings s = {.outline = 1};
+    if (sscanf(line, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d", &s.scale, &s.wide, &s.w, &s.h, &s.full, &s.aa, &s.fps, &s.show, &s.counter, &s.look, &s.volume, &s.native, &s.outline, &s.sync) < 11) return;
 #if defined _WIN32 || defined PLAT
     if (s.w < 1 || s.h < 1) plat_screen(&s.w, &s.h);
 #endif
-    if (s.w < 1 || s.h < 1 || s.scale < 0 || s.scale > 8 || s.aa < 0 || s.aa > 8 || s.volume < 0 || s.volume > 100) return;
+    if (s.w < 1 || s.h < 1 || s.scale < 0 || s.scale > 8 || s.aa < 0 || s.aa > 8 || s.volume < 0 || s.volume > 100 || s.sync < 0 || s.sync > 2) return;
     settings_take(&s);
 }
 int gpu_waiting(void) { return __atomic_load_n(&set_waiting, __ATOMIC_RELAXED) || __atomic_load_n(&shot_wanted, __ATOMIC_RELAXED); }
@@ -370,6 +377,8 @@ int menu_get(int what) {
     case SET_COUNTER: return s.counter;
     case SET_LOOK: return s.look;
     case SET_VOLUME: return s.volume;
+    case SET_OUTLINE: return s.outline;
+    case SET_SYNC: return s.sync;
     case SET_PAUSED: return paused;
     }
     return 0;
@@ -408,9 +417,11 @@ void menu_set(int what, int value) {
     case SET_COUNTER: s.counter = value; break;
     case SET_LOOK: s.look = value; break;
     case SET_VOLUME: s.volume = value; break;
+    case SET_OUTLINE: s.outline = value; break;
+    case SET_SYNC: s.sync = value; break;
     }
     settings_take(&s);
-    printf("[set] %d %d %d %d %d %d %d %d %d %d %d %d\n", s.scale, s.wide, s.w, s.h, s.full, s.aa, s.fps, s.show, s.counter, s.look, s.volume, s.native);   /* the launcher remembers it */
+    printf("[set] %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", s.scale, s.wide, s.w, s.h, s.full, s.aa, s.fps, s.show, s.counter, s.look, s.volume, s.native, s.outline, s.sync);   /* the launcher remembers it */
 }
 #endif
 
@@ -441,9 +452,11 @@ void gpu_init(void) {
     if (out_size && !strcmp(out_size, "screen")) { plat_screen(&win_w, &win_h); full = 1; }
 #endif
     now_set = (Settings){scale, wide, win_w, win_h, full, env_int("AA", 4, 0, 8), env_int("FPS", 0, 0, 500), env_int("SHOW_FPS", 60, 30, 60),
-                         env_int("COUNTER", 0, 0, 4), now_set.look, env_int("VOLUME", 100, 0, 100), env_int("NATIVE", 0, 0, 1)};
+                         env_int("COUNTER", 0, 0, 4), now_set.look, env_int("VOLUME", 100, 0, 100), env_int("NATIVE", 0, 0, 1), env_int("OUTLINE", 1, 0, 1), env_int("SYNC", 0, 0, 2)};
     new_set = now_set;
     volume = now_set.volume;
+    outlines = now_set.outline;
+    { void filter_start(const char*); filter_start(getenv("ITEMS_OFF")); }          /* hle.c */
     samples = now_set.aa, counter_place = now_set.counter;
     set_sizes(&now_set);
     set_rate(&now_set);
@@ -1394,6 +1407,7 @@ static void* presenter(void* unused) {
 #if defined _WIN32 || defined PLAT
     plat_present_current();
     plat_swap_interval(1);
+    int synced = 0;
 #else
     sigset_t block;
     sigemptyset(&block);
@@ -1434,6 +1448,8 @@ static void* presenter(void* unused) {
         counter(cw, ch);
         GLsync used = glFenceSync(GL_FENCE, 0);
 #if defined _WIN32 || defined PLAT
+        int sync = __atomic_load_n(&sync_mode, __ATOMIC_RELAXED);
+        if (sync != synced) plat_swap_interval(!(synced = sync));
         plat_swap();
         if (interp) glFinish();                  /* no queue of pictures waiting at the driver */
 #else
@@ -1495,6 +1511,20 @@ static void save_shots(void) {
         else printf("[host] the screenshot could not be written\n");
     }
 }
+#if defined _WIN32 || defined PLAT
+/* G-Sync shows a picture the moment it comes, and so shows every little early and late of the game's own pictures, which VSync hides.  They go out on even steps instead:
+   an early one waits; a late one pushes the steps back a little, and they creep forward again, so that the wait stays as short as it can be */
+static void even_steps(void) {
+    static uint64_t due;
+    if (interp || __atomic_load_n(&sync_mode, __ATOMIC_RELAXED) != 1) { due = 0; return; }
+    int64_t step = 1000000000 / (shown_rate / show_every), left;
+    uint64_t now = now_ns(), want = due + step - step / 200;
+    if (!due || (left = (int64_t)(want - now)) < -2 * step || left > 2 * step) { due = now; return; }      /* the first, or after a pause */
+    if (left < 0) { due = want - left / 4; return; }
+    while ((left = (int64_t)(want - now_ns())) > 0) plat_sleep_us((int)(left / 1000) + 1);
+    due = want;
+}
+#endif
 static void present(int x, int y, int w, int h, int sides) {
     int vw = win_w, vh = win_w * 3 / 4;                     /* 4:3, centred; widescreen fills the window */
     if (vh > win_h) { vh = win_h; vw = win_h * 4 / 3; }
@@ -1509,6 +1539,9 @@ static void present(int x, int y, int w, int h, int sides) {
         save_shots();
         static int busy;                                    /* the game's thread: a short wait for the screen, none while it takes nothing (covered, asleep) */
         if (!interp) busy = !card->ready(busy ? 0 : 8);
+#if defined _WIN32 || defined PLAT
+        even_steps();
+#endif
         if (card->show(cw, ch, counter_label(cw, ch))) gpu_shown++;
         return;
     }
@@ -1534,6 +1567,9 @@ static void present(int x, int y, int w, int h, int sides) {
     save_shots();
     GLsync drawn = glFenceSync(GL_FENCE, 0);
     glFlush();
+#if defined _WIN32 || defined PLAT
+    even_steps();
+#endif
     pthread_mutex_lock(&front_mu);
     front_drawn[slot] = drawn;
     front_ready = slot;
@@ -1580,7 +1616,7 @@ static void settings_apply(void) {
         tex_epoch++;
     }
     int window = s.w != was.w || s.h != was.h || s.full != was.full;
-    int targets = window || s.scale != was.scale || s.wide != was.wide || s.aa != was.aa, rate = s.fps != was.fps || s.show != was.show || s.native != was.native;
+    int targets = window || s.scale != was.scale || s.wide != was.wide || s.aa != was.aa, rate = s.fps != was.fps || s.show != was.show || s.native != was.native || s.sync != was.sync;
     if (targets || rate) {
         drawer_pause(1);
         pthread_mutex_lock(&front_mu);
@@ -1662,6 +1698,7 @@ static void settings_apply(void) {
     dirty = 1;
     printf("[host] settings changed: %dx%d%s%s, picture %dx%d, %d samples, up to %d pictures per second%s, textures %d\n", win_w, win_h, s.full ? " full screen" : "",
            wide ? " wide" : "", (int)(512 * kx + 2 * margin), (int)(448 * ky), samples, shown_rate / show_every, real_cap ? " (native)" : interp ? " (interpolated)" : "", s.look);
+    if (s.sync != was.sync) printf("[host] showing pictures: %s\n", (const char*[]){"VSync", "G-Sync / FreeSync", "sync off"}[s.sync]);
 }
 
 static void efb_copy(uint32_t v) {

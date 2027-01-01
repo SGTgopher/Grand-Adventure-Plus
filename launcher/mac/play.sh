@@ -23,7 +23,7 @@ bash program/build.sh 2>&1 | tee last_build.txt
 [ -f builds/game/done ] && ! grep -q "^STOPPED" last_build.txt || { echo; echo "It could not be built: please send last_build.txt."; exit 1; }
 # the save file in use; "stock" or "plus": the save on it is given the game code this build looks for, as the Windows launcher does
 MEMCARD=$(python3 -I -X utf8 program/launcher/cards.py prepare "$([ "$GAME" = stock ] && echo stock || echo plus)" 2>&1) || { echo "$MEMCARD" | tail -1 | tee last_build.txt; exit 1; }
-export PLAY=1 AUTOLOAD=1 LOGOS=0 FPS=60 MEMCARD SCALE=$RES AA HELPLINE=installed/helpline.bin SHADERS=shaders.bin VOLUME
+export PLAY=1 AUTOLOAD=1 LOGOS=0 FPS=60 MEMCARD SCALE=$RES AA HELPLINE=installed/helpline.bin SHADERS=shaders.bin VOLUME OUTLINE SYNC
 export VARIANT=$NUMBER LOOK=$((TEXT - 1)) CARD_BLEND=$CARD CARD_GEOMETRY=$CARD
 unset OUT WINDOW COUNTER AUDIO
 case $SCREEN in                            # full screen: WINDOW is what the menu goes back to
@@ -42,12 +42,12 @@ echo "Starting. Options (Start) skips the opening movie; Esc or Cmd+Q ends the g
 env INTRO=$([ "$INTRO" = none ] && echo 0 || echo 1) "builds/game/Grand Adventure+.app/Contents/MacOS/Grand Adventure+" "builds/game/dol/$CODE.dol" "installed/discs/$DISC.disc" </dev/null 2>&1 | tee -a last_game.txt | grep --line-buffered -E '^\[mac\]|^\[host\] (window|frame|models)|^STOPPED|error'
 END=${PIPESTATUS[0]}
 echo "game program ended with $END" | tee -a last_game.txt
-# what was changed in the game's menu bar stays:  [set] scale wide w h full aa fps show counter look volume native
+# what was changed in the game's menu bar stays:  [set] scale wide w h full aa fps show counter look volume native outline sync
 SET=$(grep '^\[set\] ' last_game.txt | tail -1)
 if [ -n "$SET" ]; then
     set -- ${SET#\[set\] }
     if [ $# -ge 11 ]; then
-        RES=$1 AA=$6 TEXT=$((${10} + 1)) VOLUME=${11}
+        RES=$1 AA=$6 TEXT=$((${10} + 1)) VOLUME=${11} OUTLINE=${13:-1} SYNC=${14:-0}
         if [ "$5" = 1 ]; then [ "$2" = 1 ] && SCREEN=3 || SCREEN=4; else [ "$2" = 1 ] && SCREEN=1 || SCREEN=2; SIZE=$4; fi
         case $9 in 0) COUNT=1;; 1) COUNT=3;; 2) COUNT=2;; 3) COUNT=4;; 4) COUNT=5;; esac
         save_settings

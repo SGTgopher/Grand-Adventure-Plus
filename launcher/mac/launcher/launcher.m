@@ -6,7 +6,7 @@
 /* what each key of settings.txt can be; the first value is the default where the file has none */
 typedef struct { NSString *key, *label, *standard, *choices; } Choice;           /* choices: value=title|value=title */
 static const Choice CHOICES[] = {
-    {@"GAME", @"Game", @"ace", @"ace=Grand Adventure+ Saving Ace %ACE|two=Grand Adventure+ %TWO|stock=Grand Adventure (stock)"},
+    {@"GAME", @"Game", @"ace", @"ace=Grand Adventure+|two=Grand Adventure+ without Grand Battle! 3|stock=Grand Adventure (stock)"},
     {@"VOICE", @"Voices", @"jp", @"jp=Japanese|en=English"},
     {@"INTRO", @"Opening", @"gbr", @"gbr=Grand Battle! Rush|gb=Grand Battle (4Kids)|ga=Grand Adventure|none=None (straight to the title)"},
     {@"SCREEN", @"Display", @"1", @"3=Full screen, widescreen|4=Full screen, 4:3|1=Window, 16:9|2=Window, 4:3"},

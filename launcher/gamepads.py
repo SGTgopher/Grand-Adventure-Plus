@@ -3,6 +3,7 @@ import ctypes as C
 from ctypes import wintypes as W
 import threading
 import time
+import zlib
 from collections import namedtuple
 
 Pad = namedtuple('Pad', 'held sticks left right')
@@ -96,6 +97,98 @@ def load_xinput():
             pass
 
 
+class XMotors(C.Structure):
+    _fields_ = [('low', C.c_uint16), ('high', C.c_uint16)]
+
+
+STRENGTH = 0.7                                               # of the pad's full force: a GameCube pad's small motor is milder
+
+
+def sony_rumble(model, wireless, on):
+    """the report that starts or stops a PlayStation pad's motors; nothing else about the pad (its light) is touched"""
+    force = int(255 * STRENGTH) if on else 0
+    sense = model.startswith('DualSense')
+    if not wireless:
+        return bytes([2, 3, 0, force, force]).ljust(48, b'\0') if sense else bytes([5, 1, 0, 0, force, force]).ljust(32, b'\0')
+    body = bytes([0x31, 2, 3, 0, force, force] if sense else [0x11, 0xc0, 0, 1, 0, 0, force, force]).ljust(74, b'\0')
+    return body + zlib.crc32(b'\xa2' + body).to_bytes(4, 'little')
+
+
+class Shaker:
+    """Starts and stops the motors on a thread of its own: a wireless pad can take a while to accept that."""
+    def __init__(self, xinput, sony):
+        self.xinput, self.sony = xinput, sony
+        self.wanted, self.done, self.files = {}, {}, {}
+        self.wake, self.stopping = threading.Event(), False
+        k, h = C.WinDLL('kernel32', use_last_error=True), C.WinDLL('hid')
+        k.CreateFileW.restype = W.HANDLE
+        k.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
+        k.WriteFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
+        k.CloseHandle.argtypes = [W.HANDLE]
+        h.HidD_GetPreparsedData.argtypes = [W.HANDLE, C.POINTER(C.c_void_p)]
+        h.HidD_FreePreparsedData.argtypes = [C.c_void_p]
+        h.HidP_GetCaps.argtypes = [C.c_void_p, C.c_void_p]
+        self.k, self.h = k, h
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def set(self, wanted):
+        """wanted: the pads whose motors should run"""
+        wanted = dict.fromkeys(wanted, True)
+        if wanted != self.wanted:
+            self.wanted = wanted
+            self.wake.set()
+
+    def run(self):
+        while not self.stopping:
+            self.wake.wait()
+            self.wake.clear()
+            wanted = {} if self.stopping else self.wanted
+            for device in {*self.done, *wanted}:
+                on = device in wanted
+                if on != self.done.get(device, False):
+                    self.send(device, on)
+                    self.done[device] = on
+        for file, _ in self.files.values():
+            self.k.CloseHandle(file)
+
+    def send(self, device, on):
+        if device.startswith('Xbox'):
+            force = int(65535 * STRENGTH) if on else 0
+            self.xinput.XInputSetState(int(device[-1]) - 1, C.byref(XMotors(force, force)))
+            return
+        path, wireless = self.sony.paths.get(device), self.sony.wireless.get(device, False)
+        if not path:
+            return
+        for again in range(2):                               # a pad that was plugged in again needs a new handle
+            file, size = self.files.get(path) or self.open(path)
+            if not file:
+                return
+            self.files[path] = file, size
+            data = sony_rumble(device, wireless, on)
+            data = data.ljust(size, b'\0')                   # Windows wants the length of the pad's longest report
+            done = W.DWORD()
+            if self.k.WriteFile(file, data, len(data), C.byref(done), None):
+                return
+            self.k.CloseHandle(self.files.pop(path)[0])
+
+    def open(self, path):
+        file = self.k.CreateFileW(path, 0x40000000, 3, None, 3, 0, None)
+        if file in (None, W.HANDLE(-1).value):
+            return None, 0
+        size, parsed, caps = 0, C.c_void_p(), (C.c_uint16 * 32)()
+        if self.h.HidD_GetPreparsedData(file, C.byref(parsed)):
+            self.h.HidP_GetCaps(parsed, caps)
+            self.h.HidD_FreePreparsedData(parsed)
+            size = caps[3]                                   # OutputReportByteLength
+        return file, size
+
+    def close(self):
+        self.stopping = True
+        self.wake.set()
+        self.thread.join(1)
+
+
 class RawDevice(C.Structure):
     _fields_ = [('page', W.WORD), ('usage', W.WORD), ('flags', W.DWORD), ('target', W.HWND)]
 
@@ -108,6 +201,7 @@ class PlayStation:
     """Receive only gamepad reports, including when the game window has focus."""
     def __init__(self):
         self.states = {}
+        self.paths, self.wireless = {}, {}                  # of each pad, for its motors
         self.error = ''
         self.window = None
         self.stopping = False
@@ -156,6 +250,11 @@ class PlayStation:
                             if model:
                                 number = next(n for n in range(1, len(pads)+2) if f'{model} {n}' not in pads.values())
                                 pads[handle] = f'{model} {number}'
+                                length = W.UINT(0)
+                                user.GetRawInputDeviceInfoW(W.HANDLE(handle), 0x20000007, None, C.byref(length))
+                                name = C.create_unicode_buffer(length.value + 1)
+                                user.GetRawInputDeviceInfoW(W.HANDLE(handle), 0x20000007, name, C.byref(length))
+                                self.paths[pads[handle]] = name.value
                         key = pads[handle]
                         if key:
                             width, count = (W.DWORD * 2).from_buffer(buffer, header)
@@ -163,6 +262,8 @@ class PlayStation:
                             if width and count and end <= got:
                                 state = sony_report(key, buffer[end-width:end])
                                 if state:
+                                    # by radio: a long report of its own, or the short form of report 1
+                                    self.wireless[key] = buffer[end-width] != b'\x01' or width < 64
                                     self.states[key] = state
                 user.DispatchMessageW(C.byref(msg))
         finally:
@@ -177,9 +278,13 @@ class PlayStation:
 
 
 class Controllers:
-    def __init__(self, saved):
+    def __init__(self, saved, rumble=True):
         self.xinput = load_xinput()
         self.sony = PlayStation()
+        self.shaker = Shaker(self.xinput, self.sony)
+        self.rumble_on = rumble
+        self.motors = [False] * 4                            # what the game wants of each player's pad
+        self.sample = {}                                     # device: until when it shakes to show that it can
         self.retry = [0] * 4
         self.players = ['Auto', 'Auto']
         self.bindings = [DEFAULT.copy(), DEFAULT.copy()]
@@ -253,10 +358,34 @@ class Controllers:
                 states.append(mapped(state, self.bindings[i]) if state else None)
         return pad_lines(states + ports[2:])
 
-    def motor_port(self, player):
-        if not 0 <= player < 4:
-            return None
-        if player >= 2:
-            return player
-        if self.active[player] in ('GameCube 1', 'GameCube 2'):
-            return int(self.active[player][-1])-1
+    def rumble(self, player, on):
+        """from the game; shake() passes it on"""
+        if 0 <= player < 4:
+            self.motors[player] = on
+
+    def stop_rumble(self):
+        self.motors = [False] * 4
+
+    def set_rumble(self, on):
+        self.rumble_on = on
+        self.sample = dict.fromkeys(filter(None, self.active), time.monotonic() + 0.4) if on else {}
+
+    def shake(self, adapter, muted=()):
+        """give the motors what they should do now"""
+        now = time.monotonic()
+        self.sample = {k: t for k, t in self.sample.items() if t > now}
+        wanted, ports = set(self.sample), set()
+        for player, on in enumerate(self.motors):
+            if on and self.rumble_on:
+                if player < 2 and self.active[player] and self.active[player] not in muted:
+                    wanted.add(self.active[player])
+                elif player >= 2:
+                    ports.add(player)
+        ports.update(int(k[-1]) - 1 for k in wanted if k.startswith('GameCube'))
+        for port in range(4):
+            adapter.rumble(port, port in ports)
+        self.shaker.set({k for k in wanted if not k.startswith('GameCube')})
+
+    def close(self):
+        self.shaker.close()
+        self.sony.close()

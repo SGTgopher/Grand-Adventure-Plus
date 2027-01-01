@@ -186,7 +186,7 @@ static uint64_t host_ticks(void) {           /* 40.5 MHz, from zero */
 }
 void startup_hide(int on) {
     static int done;
-    if (on && (done || !realtime || !getenv("AUTOLOAD"))) return;
+    if (on && (done || !(realtime || getenv("FROM")) || !getenv("AUTOLOAD"))) return;
     if (on == hidden) return;
     if (on) {
         hidden_from = timebase;
@@ -196,6 +196,7 @@ void startup_hide(int on) {
     }
     done = 1;
     gx_drain();                              /* the renderer has passed the last hidden frame */
+    if (getenv("FROM") && !getenv("PLAY")) { hidden = 0; return; }           /* bench: the clock stays a counted one */
 #if defined _WIN32 || defined PLAT
     extern int window_up;                    /* no sound before there is a window */
     for (int i = 0; i < 3000 && !__atomic_load_n(&window_up, __ATOMIC_ACQUIRE); i++) plat_sleep_us(1000);
@@ -211,18 +212,36 @@ void startup_hide(int on) {
 int paused, pause_steps;
 int gpu_waiting(void);
 void read_launcher(void);
+#include "xxh64.h"
+static void bench(void) {                    /* tests: processor time from frame FROM to TO, and a hash of the memory there */
+    static double at;
+    static int a, b;
+    if (!b) a = atoi(getenv("FROM")), b = atoi(getenv("TO"));
+    if ((int)stat_frames != a && (int)stat_frames != b) return;
+    struct timespec q;
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &q);
+    double n = q.tv_sec * 1e3 + q.tv_nsec / 1e6;
+    if ((int)stat_frames == a) { at = n; return; }
+    printf("[bench] frames %d to %d: %.3f ms of processor each; memory %016llx\n", a, b, (n - at) / (b - a), (unsigned long long)xxh64(ram, RAM_SIZE));
+    fflush(stdout);
+    _exit(0);
+}
+void motors_hold(int hold);                  /* input.c */
 void pause_here(void) {
+    if (!realtime && getenv("FROM")) { bench(); return; }
 #if defined _WIN32 || defined PLAT
     static int run;
     if (!__atomic_load_n(&paused, __ATOMIC_RELAXED) || !realtime || hidden) { run = 0; return; }
     if (run > 0 && --run > 0) return;
     uint64_t before = host_ticks();
+    motors_hold(1);
     while (__atomic_load_n(&paused, __ATOMIC_RELAXED)) {
         read_launcher();                     /* its settings, and Stop */
         if (__atomic_exchange_n(&pause_steps, 0, __ATOMIC_RELAXED)) { run = 1; break; }
         if (gpu_waiting()) { run = 4; break; }
         plat_sleep_us(5000);
     }
+    motors_hold(0);
     host_base -= host_ticks() - before;
 #endif
 }
@@ -234,7 +253,8 @@ uint64_t real_clock(uint64_t* retrace) {     /* realdraw.c */
 void gx_pump(void);
 void gpu_events(void);
 #define POLL_EVERY 64
-#define TICKS_PER_POLL 2000                  /* guest time-base ticks (40.5 MHz) that pass per poll */
+static int tpp(void) { static int t; if (!t) t = getenv("TPP") ? atoi(getenv("TPP")) : 2000; return t; }
+#define TICKS_PER_POLL tpp()                 /* guest time-base ticks (40.5 MHz) that pass per poll */
 #define RETRACE_TICKS 675000                 /* 60 Hz */
 /* The audio interface plays the buffer the game gave it and interrupts when it needs the next one. */
 void audio_play(uint32_t addr);

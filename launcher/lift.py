@@ -516,6 +516,21 @@ def lift_dol(path):
         seen = set(called)
         emit(t, host + funcs[host][1] if host else 0, f'inside {funcs[host][0]}' if host else 'patch code')
         todo += sorted(called - seen - set(funcs))
+    # GA+ keeps tables and pictures beside its own code, and patch_entries() takes any number that could point there for the start of
+    # a function.  Real code never arrives at an instruction that does not exist, a zero word or a call to nowhere: leave those out
+    calls = {a: {int(x, 16) for x in re.findall(r'\bf_([0-9A-F]{8})\(c\)', out[a])} for a in out}
+    extra = {a for a in out if a >= 0x80400000 and host_of(a) is None}
+    data = {a for a in extra if '"unsupported: ' in out[a] or '"zero word"' in out[a] or calls[a] & set(missing)}
+    while more := {a for a in extra - data if calls[a] & data}:
+        data |= more
+    kept = set().union(*(calls[a] for a in out if a not in data))
+    if kept & data:
+        raise SystemExit(f'code calls what looks like data: {sorted(map(hex, kept & data))[:5]}')
+    size = sum(map(len, out.values()))
+    for a in data:
+        del out[a]
+    missing = [m for m in missing if m in kept]
+    print(f'{len(data)} left out as data, {size >> 20} -> {sum(map(len, out.values())) >> 20} MB')
     n = len(funcs)
     total = sum(s for _, s in funcs.values()) // 4
     nbad = sum(unsupported.values())
@@ -595,6 +610,12 @@ def main():
     with open(os.path.join(OUT, 'variants.txt'), 'w') as f:
         f.write(''.join(f'{v}\n' for v in which))
     addrs = sorted(out)
+    # each function's number goes into its ENTER, for the mods' check.  orig_ copies (hle.txt) are only reached through the
+    # function that was asked already
+    number = {a: i for i, a in enumerate(addrs)}
+    for a in addrs:
+        text = re.sub(r'(void orig_\w+\(CPU\* c\) \{) ENTER\(', r'\1 ENTERED(', out[a])
+        out[a] = re.sub(r'\bENTER\((0x\w+)u\)', lambda m: f'ENTER({m[1]}u, {number[int(m[1], 16)]})', text)
     parts = 16
     with open(os.path.join(OUT, 'funcs.h'), 'w') as h:
         h.write('#include "../ppc.h"\n' + ''.join(f'void f_{a:08X}(CPU*);\n' for a in addrs + missing))
@@ -608,11 +629,15 @@ def main():
                 ''.join(f'  case {a:#x}u: return "{funcs[a][0]}";\n' for a in sorted(funcs)) + '  }\n  return 0;\n}\n')
         for m in missing:
             f.write(f'void f_{m:08X}(CPU* c) {{ trap(c, {m:#x}u, "call to an address that is not code"); }}\n')
+        f.write(f'const int guest_functions = {len(addrs)};\nuint8_t mod_on[{len(addrs)}];\n')
         f.write('static const struct { uint32_t a; guest_fn f; } T[] = {\n')
         f.write(''.join(f'  {{{a:#x}u, f_{a:08X}}},\n' for a in addrs))
-        f.write('};\nvoid dispatch(CPU* c, uint32_t addr) {\n  int lo = 0, hi = sizeof T / sizeof *T - 1;\n'
+        f.write('};\nint guest_index(uint32_t addr) {\n  int lo = 0, hi = sizeof T / sizeof *T - 1;\n'
+                '  while (lo <= hi) { int m = (lo + hi) / 2; if (T[m].a == addr) return m; if (T[m].a < addr) lo = m + 1; else hi = m - 1; }\n  return -1;\n}\n')
+        f.write('int mod_dispatch(CPU*, uint32_t);   /* mods.c: code a mod brought along, at an address the game does not have */\n')
+        f.write('void dispatch(CPU* c, uint32_t addr) {\n  int lo = 0, hi = sizeof T / sizeof *T - 1;\n'
                 '  while (lo <= hi) { int m = (lo + hi) / 2; if (T[m].a == addr) { T[m].f(c); return; }\n'
-                '    if (T[m].a < addr) lo = m + 1; else hi = m - 1; }\n  trap(c, addr, "indirect call to unknown address");\n}\n'
+                '    if (T[m].a < addr) lo = m + 1; else hi = m - 1; }\n  if (!mod_dispatch(c, addr)) trap(c, addr, "indirect call to unknown address");\n}\n'
                 f'void guest_init(CPU* c) {{ c->r[2] = {bases[2]:#x}u; c->r[13] = {bases[13]:#x}u; c->r[1] = 0x817f0000u; }}\n')
     print(f'{len(DOLS)} game versions, {len(lifted)} with code of their own; {sum("_v1(" in t for t in out.values())} of {len(out)} functions differ')
 

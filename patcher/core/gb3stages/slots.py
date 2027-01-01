@@ -14,13 +14,14 @@ ARLONG_SPEED = 1.10
 ARLONG_LAUNCH = 2.4
 TAB = [30, 31, 28, 29, 26, 27, 32, 33, 34, 35, 36, 37, 23, 25] + [99] * 6
 W = lambda *a: struct.pack('>%dI' % len(a), *a)
+INTRO = {}
 PEOPLE = {}
 def packs(apf, code):
     A = ga_assets.Archive(apf); nm, off, sz = next(p for p in A.packs if p[0].upper() == G.HOST)
     with open(apf, 'rb') as f: f.seek(off); buf = f.read(sz)
     P = ga_assets.Pack(buf); find = lambda e: next(m[0] for m in P.members if m[0].upper().endswith(e))
     reg, hit, typ = find('.OBJ_REG'), find('_HIT.HSD'), find('.OBJ_TYP'); L, H = G.onto(code + '_BASE.PAC', P.read(reg), P.read(hit)); assert not ga_collision.problems(H)
-    L, v = ga_places.split(L); L, made = ga_objects.split(L)
+    INTRO[code] = G.intros(code + '_BASE.PAC'); L, v = ga_places.split(L); L, made = ga_objects.split(L)
     if not made or v is None: raise SystemExit(code + ': layout came without objects or starts')
     PEOPLE[code] = {**{m['gmf']: m['type'] for m in made if 'type' in m}, **{(m['gmf'], m.get('gaf')): m['type'] for m in made if 'type' in m}}
     want = len({m['gmf'] for m in made} | {m['gaf'] for m in made if m.get('gaf')})
@@ -51,6 +52,7 @@ def code(D, base, starts, HN, old, T1):
     addic = lambda d, a, i: A.raw(12 << 26 | d << 21 | a << 16 | i & 0xffff); lhz = lambda d, o, a: A.raw(40 << 26 | d << 21 | a << 16 | o)
     A.lab('JAY'); A.raw(0); jh, jl = at('JAY'); text('PK', [b'stage/' + x['pack'] for x in STAGES]); text('PV', [x['prev'] for x in STAGES]); text('PS', [b'stage/' + x['pack'].replace(b'_0.', b'_9.') for x in STAGES])
     A.lab('SP'); [A.raw(w) for v in starts for w in struct.unpack('>12I', struct.pack('>12f', *v))]
+    A.lab('IP'); [A.raw(w) for x in STAGES for w in struct.unpack('>12I', struct.pack('>12f', *INTRO[x['code']]))]
     def go(site, n, link=0): P.append((site, 0x48000000 | ((A.L[n] - site) & 0x3fffffc) | link))
     def pick(r, k, step, n, less=0):
         h, l = _hl(A.L[n] - step * less); mulli(k, k, step); A.lis(r, h); A.addi(r, r, l); add(r, r, k)
@@ -70,6 +72,13 @@ def code(D, base, starts, HN, old, T1):
         for q in range(3): A.lwz(0, o + 4 * q, 12); A.stw(0, 4 * q, r)
         A.lab('SC%d' % r)
     A.blr(); A.lab('SA'); A.b(old[0x800ad82c]); go(0x800ad82c, 'STRT')
+    A.lab('INTR'); A.lis(12, jh); A.lwz(12, jl, 12); A.cmpwi(12, 0); A.beq('SNA'); A.cmpwi(3, HN); A.bne('SNA'); A.cmplwi(4, 1); A.bgt('SNA'); A.mr(11, 12); pick(12, 11, 48, 'IP', 1)
+    A.cmpwi(4, 0); A.beq('SNB'); A.addi(12, 12, 24); A.lab('SNB')
+    for r, o in ((5, 0), (6, 12)):
+        A.cmplwi(r, 0); A.beq('SNC%d' % r)
+        for q in range(3): A.lwz(0, o + 4 * q, 12); A.stw(0, 4 * q, r)
+        A.lab('SNC%d' % r)
+    A.blr(); A.lab('SNA'); A.raw(old['scene']); A.b(0x800ad710); go(0x800ad70c, 'INTR')
     A.lab('MUS'); A.raw(0x7fe32a2e); A.cmpwi(5, 2 * HN); A.bne('MZ'); A.lis(12, jh); A.lwz(12, jl, 12)
     for k, x in enumerate(STAGES):
         if x['music'] is not None: A.cmpwi(12, k + 1); A.bne('M%d' % k); lhz(31, 2 * x['music'], 3); A.lab('M%d' % k)
@@ -167,7 +176,7 @@ def dol(d, starts, files):
     assert D.u32(0x8004e790) == 0x7fe32a2e, 'music'; assert old[0x801c90c0] == old[0x801c9180] and D.u32(0x801ca790) == 0x38a00026 and D.u32(0x801ca09c) == 0x2c1c0026
     assert HN != 11 or D.u32(0x800b56a4) == 0x48000001 | 0x800d34e4 - 0x800b56a4 & 0x3fffffc, 'barrel call'
     assert D.u32(0x8032a438) == 0x800b57c4, 'Arabasta B start-up entry'
-    old['tint'] = D.u32(0x8004c008)
+    old['tint'] = D.u32(0x8004c008); old['scene'] = D.u32(0x800ad70c); assert old['scene'] == 0x2c040001, 'scene places'
     assert HN == 11 and D.u32(0x80329c3c + 4 * HN) == 0x8004c008, 'Alabasta B colour'
     assert old['tint'] == 0x380000f0 and D.u32(0x8004bee0) == 0x380000ff, 'fighter colours'
     old['place'], old['placem'] = D.u32(0x800b8384), D.u32(0x800b81b4); assert old['place'] >> 16 == old['placem'] >> 16 == 0x9421, 'object place'

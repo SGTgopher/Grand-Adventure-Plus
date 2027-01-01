@@ -26,7 +26,7 @@ int plat_refresh_rate(void);
 void plat_rumble(int port, int on);
 void plat_shot(const char* name, int w, int h, const unsigned char* rgb);      /* Mac: writes name.png */
 /* the menu's settings, supplied by gpu.c: what one is now, whether a value can be chosen, and choosing it (window thread) */
-enum { SET_SCALE, SET_SHAPE, SET_SIZE, SET_FULL, SET_AA, SET_RATE, SET_COUNTER, SET_LOOK, SET_VOLUME, SET_PAUSED, SET_STEP, SET_SHOT };
+enum { SET_SCALE, SET_SHAPE, SET_SIZE, SET_FULL, SET_AA, SET_RATE, SET_COUNTER, SET_LOOK, SET_VOLUME, SET_OUTLINE, SET_SYNC, SET_PAUSED, SET_STEP, SET_SHOT };
 #define RATE_NATIVE 4096                         /* SET_RATE: a cap, and with this the game draws the pictures itself */
 int menu_get(int what);
 int menu_can(int what, int value);
@@ -36,6 +36,14 @@ void menu_set(int what, int value);
 #define CHEAT_BAR1 2                              /* fill player 1's special bar; CHEAT_BAR1 + 1 = player 2's */
 int cheat_can(int item);                          /* a fight is running and the cheat can act (the stage has the item, the fighter has a bar) */
 void cheat_item(int item);                        /* carry it out at the next step (an item: at the middle of the stage) */
+/* Cheats > Filter items (hle.c): item types 0x10nn */
+int filter_game(void);                            /* the game's own item setting (Grand Adventure+, stage select): 0 = everything, or there is none */
+int filter_shows(int item);                       /* checked */
+int filter_source(int item);                      /* something it comes from is checked: a container or support drops (item 0: anything at all) */
+#define FILTER_SUPPORT 0x103f                     /* the switch for support drops, kept like an item type */
+#define FILTER_STAGE 0x103e                       /* and for what the stage itself brings */
+void filter_toggle(int item);                     /* also tells the launcher */
+void filter_start(const char* saved);             /* what the launcher remembered, 0 = everything is checked */
 /* supplied by gpu.c */
 void plat_key(unsigned long x11_keysym, int down);
 void plat_focus_lost(void);

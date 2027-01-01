@@ -335,9 +335,17 @@ def _record(how):
     struct.pack_into('>5f', r, 0xc4, -.4, 0, -.4, .4, .8); struct.pack_into('>f', r, 0xd8, .4); return bytes(r)
 STARTS = {'JYY': ((-3, 1), (-3, -2)), 'DRM': ((-2.6, 1.4), (2.6, 1.4)), 'ARB': ((-5.7, -1.1), (5.7, -1.1)), 'SKY': ((-3.5, 2), (4, 3.9)),
           'MXM': ((0, -1.5), (0, -5.3)), 'FSM': ((0, 5.8), (.4, 0)), 'MRJ': ((-2.2, -1.5), (2.2, -1.5)), 'PRC': ((-1.5, 3), (1.5, 3))}
+TURNS = {'JYY': (3.1415, 0.0), 'SKY': (1.309, -1.815)}
 LANDS = {'JYY': ((-6.3, 5.5, 2.391), (5.7, 3.5, -2.321), (7.3, -.9, -1.676)), 'DRM': ((7, 7, -2.356), (7, -7, -.785), (-7, 7, 2.356), (-7, -7, .785)),
          'ARB': ((-6.3, -2, 1.484), (-4.5, 3.5, 1.99), (6.9, 3.6, -2.88), (8, -4, -.681)), 'FSM': ((-5.9, -.1, 1.763), (-3.1, 2.4, 2.321), (-.1, 5.4, 3.1415)),
          'MXM': ((8.019, -4.187, -1.571), (-8.019, -4.187, 1.571), (5.957, 4.065, -1.571), (-5.957, 4.065, 1.571))}
+def intros(base, root=ROOT):
+    """[x, y, z, 0, turn, 0] of fighter 1, then of 2, for their opening scenes: Grand Battle! 3 plays them on its own start places (2027-01-01)"""
+    F = Files(base, root); out = []
+    fl = [q for q, k, s, _ in polygons(F.collision()) if k == 1 and s not in ga_collision.WATER]
+    for (x, z), t in zip(STARTS[F.code], TURNS[F.code]):
+        y = [float(ga_collision._height(q, np.array(float(x)), np.array(float(z)))) for q in fl]; out += [float(x), max(v for v in y if v == v and v < 3), float(z), 0.0, t, 0.0]
+    return out
 def starts(code, floor, apart=6.0, look=np.pi, turn=np.radians(10)):
     """[(x, y, z)] of fighters 1 and 2: GB3's own places, moved along their line to the 6 m Grand Adventure's stages have, unless the ground there is
     another height. look: the host's first camera direction (0x80301ae8 + 44 * stage, +4). When the fight begins the camera goes beside the line, to the
@@ -410,8 +418,7 @@ def onto(base, R, hit, root=ROOT):
     def floor(x, z):
         y = [float(ga_collision._height(q, np.array(float(x)), np.array(float(z)))) for q in fl]; y = [v for v in y if v == v and v < 3]; return max(y) if y else None
     L = [[_num(v) for v in a['txyz'][:3]] for w in ('objposs', 'objpos') for a in S.get(w, ())][:ga_places.ITEMS]
-    if F.code == 'JYY':
-        L = [(-2.5, .5, 6.0) if p == [0.0, -1.0, 6.0] else p for p in L]
+    L = [(x, y if floor(x, z) is None else floor(x, z), z) for x, y, z in L]
     for i in range(ga_places.ITEMS): E['item', i] = (tuple(L[i]), (0.0,) * 3, ga_places.ON) if i < len(L) else ((0.0,) * 3, (0.0,) * 3, ga_places.OFF)
     a, b = starts(F.code, floor)
     for i, (p, q) in enumerate(((a, b), (b, a))): E['start', i] = (tuple(map(float, p)), (0.0, float(np.clip(np.arctan2(q[0] - p[0], q[2] - p[2]), -3.1415, 3.1415)), 0.0), ga_places.ON)

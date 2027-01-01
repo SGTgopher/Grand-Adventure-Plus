@@ -30,7 +30,7 @@ while true; do
     echo "  Grand Adventure+ for Mac (test version)"
     echo
     echo "  Enter  PLAY"
-    case $GAME in ace) T="Grand Adventure+ Saving Ace $ACE";; two) T="Grand Adventure+ $TWO";; *) T="Grand Adventure (stock)";; esac
+    case $GAME in ace) T="Grand Adventure+";; two) T="Grand Adventure+";; *) T="Grand Adventure (stock)";; esac
     echo "  1  Game:       $T"
     if [ $GAME != stock ]; then
         [ $VOICE = jp ] && T=Japanese || T=English

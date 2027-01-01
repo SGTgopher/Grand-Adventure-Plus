@@ -12,7 +12,7 @@ HERE = gamesetup.HERE
 NAME = 'Grand Adventure+ Mac'
 MAC = os.path.join(HERE, 'mac')
 SHARED = ('boot.c hle.c runtime.c audio.c gx.c input.c prof.c exi.c realdraw.c gpu.c ppc.h devices.h runtime.h input.h player_gl.h plat.h interp.h mesh.h special.h '
-          'card.h sound_store.h texpack.h diffs.h xxh64.h').split()
+          'card.h sound_store.h texpack.h diffs.h xxh64.h mods.c ga_api.h wrapped.h').split()
 OWN = ('plat_mac.m', 'plat_posix.c', 'plat_posix.h', 'plat_test.c', 'build.sh', 'play.sh', 'settings.sh', 'Info.plist')
 TOP = ('Play.command', 'READ ME FIRST.txt')
 

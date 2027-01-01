@@ -26,7 +26,9 @@ static void stats(void) {
     for (int i = 0; i < 32; i++) if (stat_irq[i]) printf(" #%d x%lu", i, stat_irq[i]);
     printf("\n");
 }
+void mods_report(void);
 static void backtrace_ring(void) {
+    mods_report();
     printf("  last functions entered (%u calls in total):\n", trace_n);
     uint32_t n = trace_n < 24 ? trace_n : 24;
     for (uint32_t i = trace_n - n; i < trace_n; i++) {
@@ -137,6 +139,7 @@ int main(int argc, char** argv) {
     runtime_init(&cpu);
     if (argc > 2) disc_open(argv[2]);
     { void exi_init(const char*); exi_init(getenv("MEMCARD")); }
+    { void mods_load(CPU*); mods_load(&cpu); }
 #if defined _WIN32 || defined PLAT
     if (getenv("PLAY")) {
         pthread_t t;

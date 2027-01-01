@@ -34,6 +34,20 @@ def portrait(g, face, w, h):
     return im
 
 
+def clean_rim(im):
+    """The black rim comes from another fighter's icon and her hair reaches it at its four outermost points: bright specks there become black"""
+    w, h = im.w, im.h
+    solid = {(i % w, i // w) for i, p in enumerate(im.px) if p[3] >= 128}
+    inner = solid
+    for _ in range(2):
+        inner = {(x, y) for x, y in inner if {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} <= inner}
+    for x, y in solid - inner:
+        tip = y < 2 or y > h - 3 or (16 < y < 28 and (x < 4 or x > w - 4))
+        if tip and max(im.px[y * w + x][:3]) > 60:
+            im.px[y * w + x][:3] = [0, 0, 0]
+    return im
+
+
 def packs(apf, d, face_tpl):
     """the two select packs with her pictures; the DATA1 picture of her cell moves to the last cell"""
     import gb3layer as g
@@ -57,7 +71,7 @@ def packs(apf, d, face_tpl):
                     start, other = target[key], textures[28][key]
                     raw[other:other + length] = raw[start:start + length]
                 rim = g.decode(raw, textures[10])
-                raw = g.enc_c8(raw, target, g.icon_from(face, rim, HEAD))
+                raw = g.enc_c8(raw, target, clean_rim(g.icon_from(face, rim, HEAD)))
             else:
                 raw = g.enc_c8(raw, target, portrait(g, face, target['w'], target['h']))
             yield name, fsmlib.fsm_build(pk, fs.dir, {member: fsmlib.zmember(bytes(raw))})

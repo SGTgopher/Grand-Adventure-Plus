@@ -102,6 +102,8 @@ static void make_bar(void) {
     PICKS(part(view, @"Resolution"), SET_SCALE, {@"1x (the Console's)", 1}, {@"2x", 2}, {@"3x", 3}, {@"4x", 4});
     PICKS(part(view, @"Edge Smoothing"), SET_AA, {@"Off", 0}, {@"2x", 2}, {@"4x", 4}, {@"8x", 8});
     PICKS(part(view, @"Textures"), SET_LOOK, {@"Stock", 0}, {@"Anime Colors", 1}, {@"Anime Colors, Sharp", 2});
+    PICKS(part(view, @"Outlines Around Models"), SET_OUTLINE, {@"On", 1}, {@"Off", 0});
+    PICKS(part(view, @"Sync"), SET_SYNC, {@"VSync", 0}, {@"Off (Least Delay, Can Tear)", 2});
     PICKS(part(view, @"Frame Counter"), SET_COUNTER, {@"Off", 0}, {@"Top Left", 1}, {@"Top Right", 2}, {@"Bottom Left", 3}, {@"Bottom Right", 4});
     PICKS(part(all, @"Volume"), SET_VOLUME, {@"100 %", 100}, {@"75 %", 75}, {@"50 %", 50}, {@"25 %", 25}, {@"Off", 0});
     NSApp.mainMenu = all;

@@ -9,7 +9,7 @@ A file that several games share is kept once.  The opening is one file on the di
 opening goes with any patched game.  Only the packaged patcher is run, never its source."""
 import ast, glob, hashlib, json, os, re, shutil, struct, subprocess, time, zlib
 
-import gamesetup, pieces
+import additions, gamesetup, pieces
 import helpline
 
 HERE = gamesetup.HERE
@@ -142,7 +142,19 @@ def in_order(number):
     return [int(n) for n in re.findall(r'\d+', number)]
 
 
+def shown(number):
+    """for the player there is one version, whatever additions are in it: 1.0 (inside: 1.00.00, and 1.00.10 with Grand Battle! 3)"""
+    n = in_order(number)
+    return f'{n[0]}.{n[1]}' if n and n[0] else number
+
+
 def patcher_number(edition):
+    """the version this program makes: the patcher's own, or the one its additions make of that (additions.py)"""
+    own = own_number(edition)
+    return additions.number() if in_order(own)[:2] == [1, 0] and additions.number() else own
+
+
+def own_number(edition):
     found = re.search(r'(\d+\.\d+)\.\d+', os.path.basename(os.path.dirname(patcher())))
     if not found: return ''
     if found[1].startswith('1.'):
@@ -269,7 +281,13 @@ def save(content):
     os.makedirs(ROOT, exist_ok=True)
     with open(INDEX + '.new', 'w', encoding='utf-8') as f:
         json.dump(content, f, indent=1)
-    os.replace(INDEX + '.new', INDEX)
+    for wait in range(40):                                   # another program (a virus scanner) may be reading it just now
+        try:
+            return os.replace(INDEX + '.new', INDEX)
+        except PermissionError:
+            if wait == 39:
+                raise
+            time.sleep(.25)
 
 
 def size_of(name):
@@ -319,6 +337,21 @@ def outdated():
     return [(edition, voice) for edition, voice, made in pairs if patcher() and in_order(made) < in_order(patcher_number(edition))]
 
 
+def based(content, key):
+    """(entry, folder) of a game as the patcher made it, before the additions"""
+    entry = content.get('bases', {}).get(key)
+    return (entry, os.path.join(key, '1.0')) if entry else (content['games'][key], key)
+
+
+def has_base(key):
+    """the patcher's own part is there, so only the additions have to be put on (again)"""
+    content, what = index(), additions.notes().get('games', {}).get(key)
+    if not what or key not in content['games']:
+        return False
+    entry, _ = based(content, key)
+    return there(entry['files']) and entry['code'] == what['before']['main.dol'][:8]
+
+
 def missing():
     """[(edition, voice)] a language that an installed edition lacks: an install that was interrupted, or made when one could choose"""
     return [(edition, voice) for edition in ('two', 'ace') for voice in VOICES if have_game(edition) and not have_game(edition, voice)]
@@ -329,13 +362,22 @@ def plan(good, voices=VOICES):
     steps = [('stock', None)] if 'en' in good and not have_game('stock') else []
     steps += [('intro', i) for i, (disc, _, _) in INTROS.items() if disc in good and not have_intro(i)]
     if patcher() and ('en' in good or have_game('stock')):
+        more = bool(additions.number()) and patcher_number('two') == additions.number()
+        later = []
         for voice in voices:                                 # Saving Ace is made from 0.169.0 with the same voices
-            two = current('two', voice)
-            if 'jp' in good and not two:
+            two, key = current('two', voice), f'two_{voice}'
+            fresh = 'jp' in good and not two and not (more and has_base(key))
+            if fresh:
                 steps.append(('two', voice))
-                two = True
-            if 'gb3' in good and two and not (current('ace', voice) and steps[-1:] != [('two', voice)]):
-                steps.append(('ace', voice))
+            if more and 'jp' in good and not two:
+                later.append(('add', key))
+            base = two or fresh or more and has_base(key)
+            if 'gb3' in good and base and (fresh or not current('ace', voice)) and (not more or 'jp' in good):
+                if fresh or not (more and has_base(f'ace_{voice}')):
+                    steps.append(('ace', voice))
+                if more:
+                    later.append(('add', f'ace_{voice}'))
+        steps += later                                       # the additions go on last: what the games share is kept once before that
     return steps
 
 
@@ -345,7 +387,8 @@ def used_up(disc, voices=VOICES):
         return have_game('stock')
     if disc == 'gb':
         return have_intro('gb')
-    return all(current('two' if disc == 'jp' else 'ace', v) for v in voices) and (disc == 'gb3' or have_intro('gbr'))
+    return (all(current('two' if disc == 'jp' else 'ace', v) for v in voices) and (disc == 'gb3' or have_intro('gbr'))
+            and not (disc == 'jp' and any(edition == 'ace' for edition, _ in outdated())))      # Grand Battle! 3's additions take something from it too
 
 
 # ---- installing
@@ -401,16 +444,17 @@ def layout(key, files, start):
     return fst, places
 
 
-def image(key, target=None, over={}, dol=None, made={}, virtual=False):
+def image(key, target=None, over={}, dol=None, made={}, virtual=False, base=False):
     """a disc image of an installed game, as the patcher works from it (with the original opening) unless told otherwise:
-    over = other files from the library, made = {path on the disc: a file to take as it is}, dol = another program"""
+    base = as the patcher made it, without the additions; over = other files from the library, made = {path on the disc: a file to take as it is}, dol = another program"""
     content, target = index(), target or os.path.join(WORK, f'{key}_in.iso')
-    files = {OPENING: content['games']['stock']['files'][OPENING], **content['games'][key]['files'], **over}
+    entry, folder = based(content, key) if base else (content['games'][key], key)
+    files = {OPENING: content['games']['stock']['files'][OPENING], **entry['files'], **over}
     for path, file in made.items():
         files[path] = [file, os.path.getsize(file), '']
     read = lambda *name: open(os.path.join(ROOT, *name), 'rb').read()
-    head, system = bytearray(read(key, 'head.bin')), read('stock', 'system.bin')
-    dol = dol or read(key, 'main.dol')
+    head, system = bytearray(read(folder, 'head.bin')), read('stock', 'system.bin')
+    dol = dol or read(folder, 'main.dol')
     dol_at = (0x440 + len(system) + 0xff) & ~0xff
     fst_at = (dol_at + len(dol) + 0xff) & ~0xff
     fst, places = layout(key, files, fst_at)
@@ -484,7 +528,7 @@ def disc_dol(key, intro, logos):
 
 
 def can_retexture():
-    number = patcher_number('two')
+    number = own_number('two')
     return bool(number) and in_order(number)[:2] >= in_order(TEXTURE_STEP)
 
 
@@ -528,7 +572,7 @@ def export(key, intro, logos, textures, out, say=print, started=lambda process: 
 def tidy():
     """drop files no installed game uses any more (left by an update or an interrupted install)"""
     content, folder = index(), os.path.join(ROOT, 'files')
-    used = {v[0] for g in content['games'].values() for v in g['files'].values()} | {v[0] for v in content['intros'].values()}
+    used = {v[0] for g in [*content['games'].values(), *content.get('bases', {}).values()] for v in g['files'].values()} | {v[0] for v in content['intros'].values()}
     shared = content.get('pieces', {})
     used = {n for name in used for n, _, _ in shared.get(name, [[name, 0, 0]])}
     for name in os.listdir(folder) if os.path.isdir(folder) else ():
@@ -541,7 +585,7 @@ def share(say=print):
     game's and of one more file that holds what is new in them (4.3 GB become 1.5)"""
     content = index()
     stock = content['games'].get('stock', {}).get('files', {})
-    big = sorted({tuple(v) for k, g in content['games'].items() if k != 'stock' for p, v in g['files'].items()
+    big = sorted({tuple(v) for k, g in [*content['games'].items(), *content.get('bases', {}).items()] if k != 'stock' for p, v in g['files'].items()
                   if p in ('oga2.apf', 'oga_bgm.afs') and v[0] != stock.get(p, [''])[0]})
     known = content.get('pieces', {})
     if not stock or not big or all(name in known for name, _, _ in big):
@@ -576,19 +620,25 @@ def install(steps, discs, say=print, step=lambda text: None, started=lambda proc
     os.makedirs(ROOT, exist_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
-    names = {'stock': 'Grand Adventure', 'two': f'Grand Adventure+ {patcher_number("two")}', 'ace': f'Saving Ace {patcher_number("ace")}'}
+    names = {'stock': 'Grand Adventure', 'two': 'Grand Adventure+', 'ace': 'the Grand Battle! 3 additions'}
     voices = {'jp': 'Japanese voices', 'en': 'English voices'}
+    names.update(add=f'the additions of {additions.number()}', **{f'{e}_{v}': f'{"with" if e == "ace" else "without"} Grand Battle! 3, {voices[v]}' for e in ('two', 'ace') for v in voices})
     try:
         for n, (kind, what) in enumerate(steps):
             content = index()
             text = (f'the {"Rush" if what == "gbr" else "Grand Battle"} opening' if kind == 'intro' else
-                    names[kind] + (f', {voices[what]}' if what else ''))
+                    names[kind] + (f', {voices.get(what) or names[what]}' if what else ''))
             step(f'Installing {n + 1} of {len(steps)}: {text}')
             say(f'---- {n + 1} of {len(steps)}: {text}')
             if kind == 'intro':
                 disc, path, md5 = INTROS[what]
                 content['intros'][what] = keep_file(discs[disc], *read_disc(discs[disc])['files'][path], os.path.basename(path), md5)
                 save(content)
+                continue
+            if kind == 'add':
+                share(say)
+                additions.apply(what, discs, say)
+                tidy()
                 continue
             if kind == 'stock':
                 entry = keep('stock', discs['en'], expect=MD5)
@@ -604,8 +654,8 @@ def install(steps, discs, say=print, step=lambda text: None, started=lambda proc
                 out = os.path.join(WORK, f'{kind}_{what}.iso')
                 from_disc = kind == 'two' and 'en' in discs
                 input_key = 'stock' if kind == 'two' else f'two_{what}'
-                virtual = kind == 'ace' and content['games'][input_key].get('direct') == patcher_mark()
-                source = discs['en'] if from_disc else image(input_key, virtual=virtual)
+                virtual = kind == 'ace' and based(content, input_key)[0].get('direct') == patcher_mark()
+                source = discs['en'] if from_disc else image(input_key, virtual=virtual, base=True)
                 if kind == 'ace':
                     args = ['--upgrade', source, discs['gb3']]
                 else:
@@ -620,7 +670,8 @@ def install(steps, discs, say=print, step=lambda text: None, started=lambda proc
                 else:
                     entry = keep(f'{kind}_{what}', out, skip=[OPENING])
                     os.remove(out)
-                entry.update(number=patcher_number(kind), patcher=patcher_mark())
+                entry.update(number=own_number(kind), patcher=patcher_mark())
+                content.get('bases', {}).pop(f'{kind}_{what}', None)
             content['games'][game_key(kind, what)] = entry
             save(content)
         if program:
@@ -639,6 +690,11 @@ def build(say=print):
     share(say)
     games = index()['games']
     gamesetup.build({g['code']: os.path.join(ROOT, k, 'main.dol') for k, g in games.items()}, os.path.join(ROOT, 'stock', 'main.dol'), say)
+    import switchlib
+    try:
+        switchlib.make(say)
+    except Exception as error:                               # the game itself is there and can be played with everything on
+        say(f'The switches for characters, stages and options could not be made: {error}')
 
 
 # ---- playing
@@ -652,6 +708,9 @@ def help_line():
         return name
     except (OSError, KeyError, ValueError, IndexError, struct.error, zlib.error):
         return ''
+
+
+CURRENT = 'installed/current.disc'
 
 
 def compose(edition, voice, intro):
@@ -674,4 +733,4 @@ def compose(edition, voice, intro):
         f.write(head + fst)
     with open(os.path.join(ROOT, 'current.disc'), 'w', newline='\n') as f:
         f.write('\n'.join(['GA+ disc 1', *lines, '']))
-    return game['code'], 'installed/current.disc'
+    return game['code'], CURRENT
