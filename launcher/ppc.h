@@ -24,6 +24,7 @@ typedef struct {
 } CPU;
 
 #define RAM_SIZE 0x01800000u                 /* 24 MB at 0x80000000 */
+#define MEMORY_TOP 0x81800000u               /* the game's memory ends here, the disc's file table right below, as on a console.  Until 1.2 it was 1 MB less: a fighter whose motions found no room stood with her arms out */
 extern uint8_t ram[];
 #define MMIO_SIZE 0x10000u                   /* hardware registers at 0xCC000000: plain storage, no devices */
 #define LCACHE_SIZE 0x4000u                  /* locked cache at 0xE0000000 */

@@ -131,8 +131,8 @@ int main(int argc, char** argv) {
     w32(&cpu, 0x80000020, 0x0d15ea5e);
     w32(&cpu, 0x80000028, RAM_SIZE);
     w32(&cpu, 0x8000002c, 0x00000003);       /* retail console */
-    w32(&cpu, 0x80000034, 0x81700000);       /* top of arena */
-    w32(&cpu, 0x80000038, 0x81700000);       /* disc file table (empty) */
+    w32(&cpu, 0x80000034, MEMORY_TOP);       /* top of arena */
+    w32(&cpu, 0x80000038, MEMORY_TOP);       /* disc file table (empty) */
     w32(&cpu, 0x800000f0, RAM_SIZE);
     w32(&cpu, 0x800000f8, 162000000);        /* bus clock */
     w32(&cpu, 0x800000fc, 486000000);        /* CPU clock */

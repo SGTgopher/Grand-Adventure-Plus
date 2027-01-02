@@ -447,7 +447,7 @@ void disc_open(const char* path) {
     memcpy(ram, h, 0x20);
     uint32_t off = (uint32_t)h[0x424] << 24 | h[0x425] << 16 | h[0x426] << 8 | h[0x427];
     uint32_t size = (uint32_t)h[0x428] << 24 | h[0x429] << 16 | h[0x42a] << 8 | h[0x42b];
-    uint32_t at = (0x81700000u - size) & ~31u;
+    uint32_t at = (MEMORY_TOP - size) & ~31u;
     if (size > 0x100000 || !disc_read(ram + (at & 0x3fffffff), off, size)) { puts("bad file table"); exit(2); }
     w32(cpu_ptr, 0x80000034, at);
     w32(cpu_ptr, 0x80000038, at);

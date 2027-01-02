@@ -87,7 +87,7 @@ def put(O, name, data, nxt, base=0x5800):
 def repoint(O, name, off, size, base=0x5800):
     """re-point the archive directory record of `name` (O = archive file opened r+b) to data at file offset `off`"""
     O.seek(0); head = bytearray(O.read(0x5800)); at = 0x800
-    src, d = _dir(head, at); k = d.find(name.encode() + b'\0'); assert k > 0 and d.find(name.encode() + b'\0', k + 1) < 0, name
+    src, d = _dir(head, at); w = name.encode() + b'\0'; ks = [i for i in range(8, len(d), 4) if d.startswith(w, i)]; assert len(ks) == 1, name; k, = ks
     assert (off - base) % 0x800 == 0
     nd = bytearray(d); struct.pack_into('>II', nd, k - 8, (off - base) // 0x800, size)
     _put_dir(head, at, src, d, bytes(nd), base - at - 0x20, 0x18)

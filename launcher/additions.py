@@ -6,7 +6,7 @@ additions\\*.gad        the files themselves as differences to the player's own 
 A new file is a list of stretches: of the installed file, of a disc, or of the new packs; only the packs are written (installed\\files\\added_*.bin), the rest stays
 where it is.  Everything is compared with its fingerprint before it counts as installed.
 Where the differences start from: 'B' = the installed 1.0 archive, 'J' = Grand Battle! Rush, 'G' = Grand Battle! 3, each as PACK|FILE; '|model' and '|moves|NAME' are
-Hina's files turned into Grand Adventure's units first (gb3units.py)."""
+Hina's files turned into Grand Adventure's units first (gb3units.py); '|drawing|...' and '|poster' are pictures drawn from the player's files below."""
 import hashlib, json, os, struct, sys, zlib
 import adddelta, gamesetup, library, pieces
 
@@ -91,6 +91,7 @@ class Sources:
         if p[0] == 'F': return s.lines().read_at(int(p[1]), int(p[2]))                    # Grand Battle! 3's voice lines, game.afs
         if len(p) == 3: return s.members(p[0], p[1])[p[2]] if p[2] else s.pack(p[0], p[1])
         if spec not in s.kept:
+            if p[3] == 'poster': made = poster(s.members(p[0], p[1])[p[2]], *(s.members('B', 'SFX_A_0.PAC')[f'STG_SFX{c}.TPL'] for c in ('TSG', 'KUI'))); s.keep(spec, made, len(made)); return made
             if p[3] == 'drawing':
                 made = drawing(s.members(p[0], p[1])[p[2]], *map(int, p[4:7]), *map(float, p[7:11]), int(p[11]), p[12]); s.keep(spec, made, len(made)); return made
             import contextlib, io, gb3units
@@ -129,6 +130,70 @@ def drawing(raw, first, w, h, x0, y0, step, high, flip, palette):
             k = (r // (n * n * 4), g // (n * n * 4), b // (n * n * 4)); v = near.get(k)
             if v is None: R, G, B = k[0] * 4 + 2, k[1] * 4 + 2, k[2] * 4 + 2; v = near[k] = min(range(256), key=lambda i: (pal[i][0] - R) ** 2 + (pal[i][1] - G) ** 2 + (pal[i][2] - B) ** 2)
             out[y // 4 * row + x // 8 * 32 + (y & 3) * 8 + (x & 7)] = v
+    return bytes(out)
+
+
+def cmpr(raw, at, w, h):
+    """rows of (r, g, b) of a CMPR picture"""
+    out = [[None] * w for _ in range(h)]
+    for n in range(w * h // 16):
+        o = at + n * 8; X = (n >> 2) % (w >> 3) * 8 + (n & 1) * 4; Y = (n >> 2) // (w >> 3) * 8 + (n >> 1 & 1) * 4; a, c, bits = struct.unpack_from('>2HI', raw, o)
+        p, q = [((z >> 11) * 255 // 31, (z >> 5 & 63) * 255 // 63, (z & 31) * 255 // 31) for z in (a, c)]
+        m = [p, q] + ([tuple((2 * i + j) // 3 for i, j in zip(p, q)), tuple((i + 2 * j) // 3 for i, j in zip(p, q))] if a > c else [tuple((i + j) // 2 for i, j in zip(p, q)), (0, 0, 0)])
+        for k in range(16): out[Y + (k >> 2)][X + (k & 3)] = m[bits >> (30 - 2 * k) & 3]
+    return out
+
+
+def cmpr_block(px):
+    """16 colours as 8 bytes, the two ends from the darkest and the lightest"""
+    lum = lambda c: 299 * c[0] + 587 * c[1] + 114 * c[2]; lo, hi = min(px, key=lum), max(px, key=lum); inset = [(i - j) // 16 for i, j in zip(hi, lo)]
+    a, b = [(c[0] * 31 + 127) // 255 << 11 | (c[1] * 63 + 127) // 255 << 5 | (c[2] * 31 + 127) // 255 for c in ([i - d for i, d in zip(hi, inset)], [i + d for i, d in zip(lo, inset)])]
+    a, b = max(a, b), min(a, b)
+    if a == b: a, b = (a, b - 1) if b else (1, 0)
+    p, q = [((z >> 11) * 255 // 31, (z >> 5 & 63) * 255 // 63, (z & 31) * 255 // 31) for z in (a, b)]; m = [p, q, [(2 * i + j) // 3 for i, j in zip(p, q)], [(i + 2 * j) // 3 for i, j in zip(p, q)]]; bits = 0
+    for c in px: bits = bits << 2 | min(range(4), key=lambda k: sum((i - j) ** 2 for i, j in zip(c, m[k])))
+    return struct.pack('>2HI', a, b, bits)
+
+
+def poster(big, tsg, kui):
+    """Hina's wanted poster for the pirate ships, drawn from the player's own files: Tashigi's poster as the frame, Grand Battle! 3's drawing of Hina in
+    its green ink, the name from letters of Tashigi's and Kuina's.  Whole numbers only: the same bytes on every computer.  Approved by the owner 2027-01-02"""
+    import fsmlib
+    t, = fsmlib.tpl_parse(tsg); assert (t['w'], t['h'], t['fmt']) == (256, 256, 14); dp = t['dp']; T = cmpr(tsg, dp, 256, 256); K = cmpr(kui, fsmlib.tpl_parse(kui)[0]['dp'], 256, 256); O = [list(r) for r in T]
+    lum = lambda c: (299 * c[0] + 587 * c[1] + 114 * c[2]) // 1000
+    have = []; by = [[] for _ in range(256)]                     # the ink: what colour Tashigi's poster has at each brightness
+    for r in T:
+        for c in r: by[lum(c)].append(c)
+    for v in range(40, 256, 6):
+        k = [c for b in by[max(0, v - 4):v + 5] for c in b]
+        if len(k) > 30: have.append((v, [sum(c[i] for c in k) // len(k) for i in range(3)]))
+    def ink(v):
+        v = min(max(v, have[0][0]), have[-1][0])
+        for (a, p), (b, q) in zip(have, have[1:]):
+            if v <= b: return tuple((i * (b - v) + j * (v - a)) // (b - a) for i, j in zip(p, q))
+    lo, hi = have[0][0], have[-1][0] - 4; x0, y0, w, h = 22, 60, 212, 126; left, top, wide, high = 340, 42, 356, 211
+    at = [x['dp'] for x in fsmlib.tpl_parse(big)[:16]]; tiles = {}
+    def dot(x, y):
+        k = y // 448 * 4 + (x >> 8)
+        if k not in tiles: tiles[k] = cmpr(big, at[k], 256, 448)
+        return lum(tiles[k][y % 448][x & 255])
+    def spans(n, size): return [[(i, min((k + 1) * size, (i + 1) * n) - max(k * size, i * n)) for i in range(k * size // n, -(-(k + 1) * size // n))] for k in range(n)]
+    across, down = spans(w, wide), spans(h, high); grey = [[lum(T[4 + y][4 + x]) for x in range(44)] for y in range(46)]; mean = sum(map(sum, grey)) // (44 * 46); fold = lambda i, n: min(i % (2 * n), 2 * n - 1 - i % (2 * n))
+    bright = [round(255 * (i / 255) ** .85) for i in range(256)]
+    for y in range(h):
+        for x in range(w):
+            g = bright[sum(dot(left + i, top + j) * m * n for i, m in across[x] for j, n in down[y]) // (wide * high)]
+            O[y0 + y][x0 + x] = ink(lo + g * (hi - lo) // 255 + (grey[fold(y, 46)][fold(x, 44)] - mean) * 35 // 100)
+    def lay(pic, y0, x0, e):                                    # with soft edges
+        h, w = len(pic), len(pic[0]); edge = lambda i, n: min(i + 1, n - i, e)
+        for y in range(h):
+            for x in range(w): k = edge(y, h) * edge(x, w); O[y0 + y][x0 + x] = tuple((i * (e * e - k) + j * k) // (e * e) for i, j in zip(O[y0 + y][x0 + x], pic[y][x]))
+    lay([[T[4 + y][4 + fold(x, 44)] for x in range(158)] for y in range(30)], 195, 52, 3)
+    lay([r[127:154] for r in T[196:224]], 196, 85, 2); lay([r[125:188] for r in K[200:228]], 196, 113, 2)
+    out = bytearray(tsg)
+    for n in range(4096):
+        X = (n >> 2) % 32 * 8 + (n & 1) * 4; Y = (n >> 2) // 32 * 8 + (n >> 1 & 1) * 4; px = [O[Y + (k >> 2)][X + (k & 3)] for k in range(16)]
+        if px != [T[Y + (k >> 2)][X + (k & 3)] for k in range(16)]: out[dp + n * 8:dp + n * 8 + 8] = cmpr_block(px)
     return bytes(out)
 
 

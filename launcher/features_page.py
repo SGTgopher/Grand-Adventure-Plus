@@ -16,7 +16,7 @@ class Page:
         """page: for the switches; foot: for the bar, always in sight; top: for Vanilla, above the other choices"""
         s.app, s.page, s.boxes, s.shown, s.over = app, page, {}, None, False
         was, off = app.saved, app.saved.get('off')
-        s.kept = {'off': [x for x in off if x in F.BY] if isinstance(off, list) else [],
+        s.kept = {'off': [x for x in off if isinstance(x, str) and x.removeprefix(F.ON) in F.BY] if isinstance(off, list) else [],
                   'vanilla': was.get('vanilla', was.get('build') == 'stock' and s.more() is not None) is True}        # settings of 1.0: Vanilla was one of three versions to choose
         s.plain = look.row(top, 0, 'Vanilla', 'The original Grand Adventure, untouched. The choices below are kept for when it is off.', pick=s.vanilla, explain=app.say)
         foot.columnconfigure(0, weight=1); s.text = tk.Label(foot, bg=look.PANEL, font=look.FONT_S, anchor='w'); s.text.grid(row=0, column=0, sticky='we')
@@ -57,9 +57,9 @@ class Page:
             col = group == 'Stages'; box = ttk.Frame(s.list); box.grid(row=place[col], column=int(col), rowspan=3 if col else 1, sticky='nwe', padx=(14 if col else 0, 0 if col else 14), pady=(0, 6)); place[col] += 1; box.columnconfigure(0, weight=1)
             ttk.Label(box, text=group, style='Bold.TLabel').grid(row=0, column=0, sticky='w')
             for r, f in enumerate([f for f in F.FEATURES if f.group == group and (f.key != 'secret' or F.secret_packs())], 1):
-                no = s.missing(f); v = tk.BooleanVar(value=not no and f.key not in off); lack = [F.BY[w].name for w in f.wants if w in off]
+                no = s.missing(f); v = tk.BooleanVar(value=not no and F.is_on(f, off)); lack = [F.BY[w].name for w in f.wants if w in off]
                 c = look.tick(tk.Checkbutton, box, text=f.name, variable=v, command=lambda f=f, v=v: s.flip(f.key, v.get()), state='disabled' if no or lack or not k or s.locked() else 'normal'); c.grid(row=2 * r, column=0, sticky='w'); s.boxes[f.key] = c, v
-                takes = '' if no or not k else '%.2f MB' % (abs(now - F.memory(k, off ^ {f.key} if f.key in off else off | {f.key})) / 1e6)
+                takes = '' if no or not k else '%.2f MB' % (abs(now - F.memory(k, F.flipped(f, off, not F.is_on(f, off)))) / 1e6)
                 ttk.Label(box, text=no or (lack and 'needs ' + lack[0]) or (takes if takes != '0.00 MB' else ''), style='Small.TLabel').grid(row=2 * r, column=1, sticky='e')
                 if f.about and not col: ttk.Label(box, text=f.about, style='Small.TLabel', wraplength=285, justify='left').grid(row=2 * r + 1, column=0, columnspan=2, sticky='w', padx=(22, 0))
         s.meter()
@@ -74,10 +74,10 @@ class Page:
                          else f'Console memory: {(F.ROOM - used) / 1e6:.2f} MB free of {F.ROOM / 1e6:.2f} MB', fg=look.BAD if s.over else look.INK)
 
     def flip(s, key, on):
-        off = s.off(); s.put(off - {key} if on else F.settle(s.key(), off | {key}))
+        s.put(F.settle(s.key(), F.flipped(F.BY[key], s.off(), on)))
     def put(s, off):
         if not s.key() or s.locked(): return
-        s.kept['off'] = sorted({*off, *(x for x in s.kept['off'] if F.BY.get(x) and F.BY[x] not in F.offered(s.key()))});      # what needs a disc that is not here keeps its setting
+        s.kept['off'] = sorted({*off, *(x for x in s.kept['off'] if F.BY[x.removeprefix(F.ON)] not in F.offered(s.key()))});      # what needs a disc that is not here keeps its setting
         s.app.save(); s.show()
     def tick(s):
         if s.shown != (s.key(), s.app.games.vars['build'].get(), s.locked()): s.show()
@@ -104,6 +104,6 @@ class Page:
                                            initialfile=f'Grand Adventure+{" (my mix)" if off else ""}.iso')
         if not out: return
         out, intro, credits, chosen, say = os.path.normpath(out), app.games.vars['intro'].get(), app.vars['logos'].get(), app.vars['textures'].get(), app.lines.put
-        say('Without: ' + (', '.join(F.BY[x].name for x in F.BY if x in off) or 'nothing') + f'. Textures: {ANIME if chosen != "Stock" else "original"}.')
+        extra = [f.name for f in F.FEATURES if f.asked and F.is_on(f, off)]; say('Without: ' + (', '.join(F.BY[x].name for x in F.BY if x in off) or 'nothing') + (f'. With: {", ".join(extra)}' if extra else '') + f'. Textures: {ANIME if chosen != "Stock" else "original"}.')
         if 'sharp' in chosen: say('The disc gets the Anime Colors textures at their original size; the sharp ones work only here on the PC.')
         app.busy_with(lambda: F.iso(k, off, out, intro, credits, chosen != 'Stock', say, app.helper), 'Building the disc image...')

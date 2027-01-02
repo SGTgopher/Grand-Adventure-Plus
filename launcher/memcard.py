@@ -69,6 +69,12 @@ def create(name):
     return name
 
 
+def is_blank(name):
+    """made here and never saved to"""
+    with open(path(name), 'rb') as f:
+        return f.read() == blank()
+
+
 def check_image(source):
     size = os.path.getsize(source)
     with open(source, 'rb') as f:
@@ -99,8 +105,12 @@ def read_save(source):
 
 def import_save(source, name):
     """a new card holding just the .gci save; the .gci is not changed"""
+    return add_save(*read_save(source), name)
+
+
+def add_save(entry, data, name):
+    """a new card holding one save: its directory entry and its blocks"""
     _room()
-    entry, data = read_save(source)
     blocks = len(data) // BLOCK
     card = bytearray(blank())
     free = len(card) // BLOCK - 5

@@ -23,7 +23,7 @@ from speaker import Speaker
 
 HERE = gamesetup.HERE
 SETTINGS = os.path.join(HERE, 'launcher.json')
-VERSION = '1.2'                                            # combined program version
+VERSION = '1.3'                                            # combined program version
 SITE = 'https://github.com/SGTgopher/Grand-Adventure-Plus/releases/latest'
 LATEST = 'https://api.github.com/repos/SGTgopher/Grand-Adventure-Plus/releases/latest'
 CRASHES = os.path.join(HERE, 'crash_logs')                   # one text file for each crash or freeze, the newest ten
@@ -183,6 +183,7 @@ class App:
         self.closed = threading.Event()
         mod.sweep()
         threading.Thread(target=mod.watch, args=(lambda: self.mods.active() if self.proc else (), lambda t: [self.lines.put(x) for x in t.splitlines()], self.closed.is_set), daemon=True).start()
+        self.games.give_complete()
         self.show_choices()
         if not library.have_game('stock'):
             self.say('Choose your discs on the Discs tab and press Install. Grand Adventure is needed, the others add to it.')

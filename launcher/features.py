@@ -2,7 +2,7 @@
 What is off is taken OUT of the full edition; its number stays reserved, so saves and the other features do not move.
 
 compose(key, off) -> Mix: the same main.dol and the same changed packs serve the PC (disc list) and the console (ISO).
-  python features.py ace_jp --off foxy,jaya [--iso OUT.iso [--anime]]     make one, say what it takes
+  python features.py ace_jp --off foxy,jaya [--on hina-buffs] [--iso OUT.iso [--anime]]     make one, say what it takes
   python features.py --list
 
 How each switch works
@@ -11,10 +11,11 @@ How each switch works
   stages       their place in the second page's list is empty, Random does not pick them, their pictures become specks
   costumes     the count per character goes down, the portraits become specks
   options      the game's own instructions come back where the option hooked in
+  Hina Buffs   the other way round: off in the game as it comes, on = her two tables are changed (hinabuffs.py)
   names        the English disc's own pictures of the names come back (old_names)
 All decisions are numbers in a small table (the switchboard) that one fixed piece of code reads, so the PC needs no new game code for a
 new mix; the options are the exception, each has a small library (switchlib.py)."""
-import hashlib, json, os, struct, sys
+import hashlib, json, os, re, struct, sys
 import contextlib, io
 import gamesetup, library
 HERE = gamesetup.HERE
@@ -22,7 +23,7 @@ if not gamesetup.FROZEN:                                     # the patcher's own
     CORE = next((os.path.abspath(p) for p in (os.path.join(HERE, *w, 'core') for w in (('patcher', 'source'), ('..', 'patcher'), ('..', '..', 'Patcher_source', 'patcher')))
                  if os.path.isfile(os.path.join(p, 'stagesel.py'))), HERE)             # the release zip, the public source, the workshop
     sys.path += [p for p in (CORE, os.path.join(CORE, 'gb3stages'), os.path.dirname(CORE)) if p not in sys.path]
-import extra8, fsmlib, kijstub, smkcigar_tpl as small, smkmodel, stagesel, tplbuild, trainstage, widescreen
+import extra8, fsmlib, hinabuffs, kijstub, smkcigar_tpl as small, smkmodel, stagesel, tplbuild, trainstage, widescreen
 from dolread import Dol, side_table
 from stagesel import Asm, _hl
 
@@ -31,8 +32,9 @@ RUSH, GB3 = 'Grand Battle! Rush', 'Grand Battle! 3'
 
 
 class Feature:
-    def __init__(s, key, name, group, about, needs=RUSH, stages=(), wants=(), editions=('two', 'ace')):
+    def __init__(s, key, name, group, about, needs=RUSH, stages=(), wants=(), editions=('two', 'ace'), asked=False):
         s.key, s.name, s.group, s.about, s.needs, s.stages, s.wants, s.editions = key, name, group, about, needs, stages, wants, editions
+        s.asked = asked                                   # not part of the game as it comes: only there when it is asked for.  ON + key among 'off' says so
 
 
 # stages: the ids of the stage select (stagesel.py): 23..35 = stage id + 3, 36 and 37 the Japanese ones, 38 and 39 slots.py
@@ -57,9 +59,11 @@ FEATURES = [
     Feature('training-stage', 'Stage select in Training', 'Options', '', None),
     Feature('items', 'Item setting', 'Options', 'Items in the Versus and Tournament rules: On, Coins Only, No Buffs, Off', None),
     Feature('names', 'Original character names', 'Options', 'Zoro, Smoker, Ace and others. Off: Zolo, Chaser, Trace, as on the English disc', None),
+    Feature('hina-buffs', 'Hina Buffs', 'Options', 'Stronger than in Grand Battle! 3: longer stun, her cage breaks guards, faster recovery', GB3, wants=('hina',), editions=('ace',), asked=True),
     Feature('secret', '???', 'Options', '', None),           # patcher core extra8.py
 ]
 BY = {f.key: f for f in FEATURES}
+ON = '+'                                                  # see Feature.asked: so 'nothing off' stays the game as it comes, for old settings and releases too
 PEOPLE6 = {'LUF': 0, 'NAM': 2, 'USO': 3, 'SNJ': 4, 'CHO': 5, 'NIC': 10}
 CELLS = {'aokiji': 24, 'foxy': 26, 'hina': 27}            # of the character grid, in the order of its bottom row; 24 to 27 are the password cells of the original game
 SLOT = {24: 0, 27: 1, 26: 2, 28: 3}                       # with Hina (1.2): which password cell a character's place becomes; 28 is the one that always is one
@@ -85,11 +89,16 @@ def secret_on(key, off): return BY['secret'] in offered(key) and 'secret' not in
 
 def settle(key, off):
     """the switches that are off, with those that cannot stand without them"""
-    off = {k for k in off if k in {f.key for f in offered(key)}}
+    there = offered(key); asked = [f for f in there if f.asked and ON + f.key in off]; there = [f for f in there if not f.asked]
+    off = {k for k in off if k in {f.key for f in there}}
     while True:
-        more = {f.key for f in offered(key) if f.key not in off and set(f.wants) & off}
-        if not more: return off
+        more = {f.key for f in there if f.key not in off and set(f.wants) & off}
+        if not more: return off | {ON + f.key for f in asked if not set(f.wants) & off}
         off |= more
+
+
+def is_on(f, off): return ON + f.key in off if f.asked else f.key not in off
+def flipped(f, off, on): off = set(off) - {f.key, ON + f.key}; return off | ({ON + f.key} if f.asked and on else {f.key} if not f.asked and not on else set())
 
 
 class Apf:
@@ -268,7 +277,7 @@ def _sizes(key):
 def memory(key, off=()):
     """bytes of console memory the extras take at the tightest moment, for the worst two characters.  Against ROOM"""
     off = settle(key, off); ed = key.split('_')[0]; gain, faces, people = _sizes(key)
-    left = LEFT[ed] + sum(gain[k] for k in off); faces = {c: n - sum(people[k].get(c, 0) for k in off) for c, n in faces.items() if c not in off}
+    less = [k for k in off if k in gain]; left = LEFT[ed] + sum(gain[k] for k in less); faces = {c: n - sum(people[k].get(c, 0) for k in less) for c, n in faces.items() if c not in off}
     left -= sum(sorted(faces.values())[-2:]) - LUFFY[ed] - CROCODILE
     return FREE - left
 
@@ -312,11 +321,35 @@ def compose(key, off=(), pc=False, dol=None, later=False):
         for i in PEOPLE6.values():
             n = D.rd(cost + 2 * i, 1)[0]; assert n in (6, 7); D.wr(cost + 2 * i, bytes([5 if 'costume-6' in off else 6 if 'costume-7' in off else n]))
         pictures(m, D, A, gone)
-        if 'names' in off: old_names(m, A)
+        if 'names' in off: old_names(m, A, D)
+        if ON + 'hina-buffs' in off: hina_buffs(m, D, A)
         if not later: m.tail, more = secret(D, key, off, A.size); m.sites['board'] += more      # always beside the board, so that the PC's library fits every mix
     A.close()
     m.dol = bytes(D.d); m.start = D.lisaddi(0x801f57f0, 0x801f57f4); m.program = m.start - before
     return m
+
+
+def hina_buffs(m, D, A):
+    """her two fighter packs with the changed tables, each where it lies"""
+    _, ents, _ = side_table(D, D.btarget(0x80252f98)); side = {h: (o, z) for h, o, z in ents}
+    for name in ('hnx_1p_a.pac', 'hnx_2p_a.pac'):
+        at, z = side[kijstub.hsh(name)]; b = A.read_at(at, z); names = [t for *_, t in smkmodel._records(smkmodel._dir(b, 0x800)[1])]
+        both = [next(t for t in names if t.endswith(e)) for e in ('_AP.BIN', '_PARAM.BIN')]; old = [smkmodel.member(b, t) for t in both]; new = hinabuffs.apply(*old)
+        if [len(x) for x in new] != [len(x) for x in old]: raise ValueError('Hina Buffs changed a size')
+        for t, x in zip(both, new): b = in_place(b, t, x)
+        m.edits[at] = b
+
+
+def in_place(pack, name, new):
+    """a fighter's pack with a member replaced, in the whole 2 KB blocks the member has: nothing else moves"""
+    b = bytearray(pack); src, d = smkmodel._dir(b, 0x800); i, x, size, _ = next(r for r in smkmodel._records(d) if r[3] == name); at = 0x1000 + x * 2048
+    if b[at + 1] == 7: c = tight(new)
+    else: c = fsmlib.lz_compress(new, True); assert fsmlib.lz_decompress(c, len(new)) == new
+    room = -(-size // 2048) * 2048
+    if 0x20 + len(c) > room: raise ValueError(f'{name} got bigger by {0x20 + len(c) - room}')
+    whole = b[at:at + 4] + struct.pack('<II', len(new), len(c)) + b[at + 12:at + 0x20] + c; end = min(at + room, len(b))
+    if at + len(whole) > len(b): raise ValueError(f'{name} got bigger than its pack')
+    b[at:end] = whole + bytes(end - at - len(whole)); d2 = bytearray(d); struct.pack_into('>I', d2, i + 4, len(c) + 0x20); smkmodel._put_dir(b, 0x800, src, d, bytes(d2), 0x7e0, 24); smkmodel.check(b); return bytes(b)
 
 
 def tight(raw):
@@ -390,13 +423,22 @@ def english():
     return tplbuild.read(fsmlib.member(b, fsmlib.Fsm(b), 'C16.TPL')[0])
 
 
-def old_names(m, A):
+def takers(d, rows, at, z, end):
+    """what lies in this stretch of the archive: packs of its directory d, and added ones (rows of main.dol's table); end = the archive's size"""
+    out = [f'added pack {h:08x}' for h, (o, n) in rows.items() if o < at + z and at < o + n] + ['the health bar names' for o, n in RUMBLE if o < at + z and at < o + n]
+    for i in range(8, len(d) - 4, 4):                            # names start on 4 bytes, in front of each its place and size; the second half of a name (ACE_ 00.PAC) has letters there, far beyond the end
+        k = re.match(rb'[A-Z0-9_]+\.[A-Z0-9]+\0', d[i:i + 40])
+        if k: o, n = struct.unpack_from('>II', d, i - 8); o = 0x5800 + o * 2048; out += [k[0][:-1].decode()] * (o < at + z and at < o + n <= end)
+    return out
+
+
+def old_names(m, A, D):
     """every pack goes to the place it has on the original disc, which the additions left free; the archive's directory follows"""
-    S = Apf('stock'); head = bytearray(A.read_at(0, 0x5800)); src, d = smkmodel._dir(head, 0x800); new = bytearray(d)
+    S = Apf('stock'); head = bytearray(A.read_at(0, 0x5800)); src, d = smkmodel._dir(head, 0x800); new = bytearray(d); _, rows, _ = side_table(D, D.btarget(0x80252f98)); rows = {h: (o, z) for h, o, z in rows}
     def put(name, data):
         at, z = smkmodel.locate(S, name); now = smkmodel.locate(A, name); room = -(-z // 2048) * 2048
         if len(data) > room: raise ValueError(f'{name} got bigger by {len(data) - room}')
-        if now[0] != at and A.read_at(at, z) != S.read_at(at, z): raise ValueError(f'the original place of {name} is in use')
+        if now[0] != at and A.read_at(at, z) != S.read_at(at, z) and takers(d, rows, at, room, A.size): raise ValueError(f'the original place of {name} is in use')      # an older one of ours may lie there, used by nothing (1.3: the sea map)
         if A.read_at(at, len(data)) != data: m.edits[at] = data
         if now != (at, len(data)): struct.pack_into('>II', new, d.find(name.encode() + b'\0') - 8, (at - 0x5800) // 2048, len(data))
     try:
@@ -474,6 +516,10 @@ def iso(key, off, out, intro='gbr', credits=False, textures=False, say=print, st
                 at = library.read_disc(part)['files'][APF][0]
                 for a, b in m.edits.items(): f.seek(at + a); f.write(b)
         os.replace(part, out)
+        try:
+            import extras
+            if extras.cover(out): say(f'The cover is beside it: {extras.COVER_NAME}')
+        except OSError as error: say(f'The cover could not be written: {error}')     # the image is good without it
     finally:
         for p in (part, *made.values(), W_ + r'\mix.dol'):
             if os.path.exists(p): os.remove(p)
@@ -483,7 +529,7 @@ def iso(key, off, out, intro='gbr', credits=False, textures=False, say=print, st
 def main():
     a = sys.argv[1:]; opt = lambda n, d='': a[a.index(n) + 1] if n in a else d
     if '--list' in a: [print(f'{f.key:16} {f.group:11} {f.name}') for f in FEATURES]; return
-    off = [x for x in opt('--off').split(',') if x]; bad = [x for x in off if x not in BY]
+    off = [x for x in opt('--off').split(',') if x]; on = [x for x in opt('--on').split(',') if x]; bad = [x for x in off if x not in BY] + [x for x in on if x not in BY or not BY[x].asked]; off += [ON + x for x in on]
     if bad: sys.exit('no such switch: ' + ', '.join(bad))
     m = compose(a[0], off); print('off:', ', '.join(sorted(m.off)) or 'nothing', '| program', m.program, 'bytes more | menu pictures smaller by', m.saved, '| main.dol', hashlib.md5(m.dol).hexdigest()[:8])
     print('console memory: %.2f of %.2f MB' % (memory(a[0], off) / 1e6, ROOM / 1e6))

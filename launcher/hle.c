@@ -248,11 +248,11 @@ static uint64_t items_off;                            /* bit n: ITEM_FIRST + n i
 int filter_game(void) {
     #define WORD(a) ((uint32_t)ram[(a) & 0x3ffffff] << 24 | ram[((a) & 0x3ffffff) + 1] << 16 | ram[((a) & 0x3ffffff) + 2] << 8 | ram[((a) & 0x3ffffff) + 3])
     uint32_t jump = WORD(0x800bd348u), to = 0x800bd348u + (((jump & 0x3fffffc) ^ 0x2000000) - 0x2000000);
-    if (jump >> 26 != 18 || (jump & 3) || to < 0x80003100u || to > 0x81700000u) return 0;
+    if (jump >> 26 != 18 || (jump & 3) || to < 0x80003100u || to >= MEMORY_TOP) return 0;
     uint32_t high = WORD(to), low = WORD(to + 4);
     if (high >> 16 != 0x3d80 || low >> 16 != 0x398c || WORD(to + 8) != 0x818c0000u) return 0;
     uint32_t at = (high << 16) + (uint32_t)(int16_t)low;
-    if (at < 0x80003100u || at > 0x81700000u || (at & 3)) return 0;
+    if (at < 0x80003100u || at >= MEMORY_TOP || (at & 3)) return 0;
     uint32_t mode = WORD(at);
     return mode < 4 ? (int)mode : 0;
     #undef WORD

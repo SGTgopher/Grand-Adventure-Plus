@@ -7,6 +7,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+import extras
 import gamesetup
 import library
 import look
@@ -205,6 +206,25 @@ class Games:
         self.order += sorted((n for n in there if n not in self.order), key=lambda n: os.stat(memcard.path(n)).st_birthtime)
         return list(self.order)
 
+    def give_complete(self):
+        """the save with everything unlocked, "Complete": once, as soon as the game its pictures come from is installed"""
+        if self.app.saved.get('complete_given') or not library.have_game('stock'):
+            return
+        names = memcard.cards()
+        if not any(n.lower() == extras.NAME.lower() for n in names):
+            if len(names) >= memcard.LIMIT:                  # no room now: asked again at the next start
+                return
+            try:
+                name = extras.complete_save()
+                if not names or self.card.get() in names and memcard.is_blank(self.card.get()):
+                    self.card.set(name)                      # nothing was played yet: start with it.  A save in use stays chosen
+            except (OSError, ValueError, KeyError) as error:
+                self.app.lines.put(f'The complete save could not be made: {error}')
+                return
+        self.app.saved['complete_given'] = True
+        self.show_cards()
+        self.app.save()
+
     def show_cards(self):
         names = self.card_names()
         if not names:                                        # a new player: there is always one to save to
@@ -325,6 +345,8 @@ class Games:
     def lock(self, locked):
         self.locked = locked
         self.installbutton['state'] = 'disabled'
+        if not locked:
+            self.give_complete()
         self.refresh()
         self.show_cards()
         self.app.show_choices()
