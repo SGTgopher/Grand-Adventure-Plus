@@ -11,6 +11,7 @@ How each switch works
   stages       their place in the second page's list is empty, Random does not pick them, their pictures become specks
   costumes     the count per character goes down, the portraits become specks
   options      the game's own instructions come back where the option hooked in
+  names        the English disc's own pictures of the names come back (old_names)
 All decisions are numbers in a small table (the switchboard) that one fixed piece of code reads, so the PC needs no new game code for a
 new mix; the options are the exception, each has a small library (switchlib.py)."""
 import hashlib, json, os, struct, sys
@@ -55,6 +56,7 @@ FEATURES = [
     Feature('widescreen', 'Widescreen', 'Options', 'In Options: Off, 3D, 3D + 2D', None),
     Feature('training-stage', 'Stage select in Training', 'Options', '', None),
     Feature('items', 'Item setting', 'Options', 'Items in the Versus and Tournament rules: On, Coins Only, No Buffs, Off', None),
+    Feature('names', 'Original character names', 'Options', 'Zoro, Smoker, Ace and others. Off: Zolo, Chaser, Trace, as on the English disc', None),
     Feature('secret', '???', 'Options', '', None),           # patcher core extra8.py
 ]
 BY = {f.key: f for f in FEATURES}
@@ -310,6 +312,7 @@ def compose(key, off=(), pc=False, dol=None, later=False):
         for i in PEOPLE6.values():
             n = D.rd(cost + 2 * i, 1)[0]; assert n in (6, 7); D.wr(cost + 2 * i, bytes([5 if 'costume-6' in off else 6 if 'costume-7' in off else n]))
         pictures(m, D, A, gone)
+        if 'names' in off: old_names(m, A)
         if not later: m.tail, more = secret(D, key, off, A.size); m.sites['board'] += more      # always beside the board, so that the PC's library fits every mix
     A.close()
     m.dol = bytes(D.d); m.start = D.lisaddi(0x801f57f0, 0x801f57f4); m.program = m.start - before
@@ -347,6 +350,11 @@ def pictures(m, D, A, gone, count=False):
         if z < len(out) <= room:                                     # the rest of its last 2 KB is its own too: only the table of the added packs has to say so
             row = next((struct.pack('>III', h, *v) for h, v in side.items() if v == (at, z)), None)
             if row: out += bytes(-len(out) % 32); D.d[:] = bytes(D.d).replace(row, row[:8] + struct.pack('>I', len(out))); z = len(out)
+        if len(out) > room and name == 'names':                       # the English names and password pictures together: where the original big portraits lie, which no edition's program asks for
+            s_ = Apf('stock'); to, free = smkmodel.locate(s_, 'CHAR_SEL_COS_DEF.PAC'); same = s_.read_at(to, free) == A.read_at(to, free); s_.close()
+            row = struct.pack('>III', kijstub.hsh('char_sel_mai2.pac'), at, z); out += bytes(-len(out) % 32)
+            if not same or len(out) > free or row not in D.d: raise ValueError('no room for the names')
+            D.d[:] = bytes(D.d).replace(row, row[:4] + struct.pack('>II', to, len(out))); at, z = to, len(out)
         if len(out) > z: raise ValueError(f'{name} got bigger by {len(out) - z}')
         m.edits[at] = out + bytes(z - len(out))
     with contextlib.redirect_stdout(io.StringIO()):
@@ -356,6 +364,7 @@ def pictures(m, D, A, gone, count=False):
         if not count and m.off & {*CELLS}:                            # picture 25 + n belongs to cell 24 + n
             o = Apf('stock'); b = o.read_at(*smkmodel.locate(o, 'CHAR_SEL_MAIN.PAC')); o.close(); stock = tplbuild.read(fsmlib.member(b, fsmlib.Fsm(b), 'CHAR_SEL.TPL')[0])
             paste = {'CHAR_SEL.TPL': {PICTURE[n] if 28 in m.data else n + 1: stock[25 + i] for i, n in enumerate(m.data)}}
+        if not count and 'names' in m.off: paste['C16.TPL'] = {i: english()[i] for i in SELECT_NAMES}
         pack(side[kijstub.hsh('char_sel_mai2.pac')], 'names', {'TOUR_ICON.TPL': [24, 27] * ak + [26, 28] * fx + [29, 31] * hi}, paste=paste)
         pack(side[kijstub.hsh('char_sel_suppor2.pac')], 'supports', {'SUPPORT.TPL': [48] * ak + [49, 51] * fx})
         which = []                                                    # frames of C16.TPL start at 46: icon, name, help line
@@ -363,6 +372,50 @@ def pictures(m, D, A, gone, count=False):
             which += [118 + 3 * (x - 38) + i for i in range(3)] if x >= 38 else [b + x - 36 for b in (106, 108, 110)] if x >= 36 else [b + x - 23 for b in (67, 80, 93)]
         pack(smkmodel.locate(A, 'STAGE_SEL_MAIN.PAC'), 'stage select', {'C16.TPL': [x - 46 for x in which]}, True)
         for c in PEOPLE6: pack(smkmodel.locate(A, f'CHAR_SEL_{c}.PAC'), 'portraits ' + c, {f'CHAR_SEL_{c}.TPL': [5] * ('costume-6' in m.off) + [6] * (c == 'LUF' and 'costume-7' in m.off)})
+
+
+# ---- the names as the English disc has them (Zolo, Chaser, Trace ...): its own pictures, from the installed original game
+SELECT_NAMES = (1, 6, 17, 47, 64, 66, 67, 69, 82, 92)                                  # CHAR_SEL_MAIN.PAC, C16.TPL: characters and supports
+WHOLE = ['ADV_PARTY_SEL', 'ADV_STATUS', 'CAP_SEL_MAIN', 'EVENT_WIN', 'ENG_ADV_BTL_MSG', 'ENG_SECRET_MSG', 'ENG_TREASURE', *(f'ENG_ZOR_{i}P' for i in range(1, 6)),
+         *('ENG_PROF_' + c for c in 'ACE ARN BGY BON CHO CRC ENL KUI LUF NIC SMK WPO'.split())]      # nothing but names was changed in these packs
+SEA_MAP = ('C16.TPL', 'ENG_BATTLE_SELECT.TPL', 'ENG_STR_MAP_SUB_ITEM_A.TPL')                # ADVMAP_MAIN.PAC; its fourth change is a picture of Aokiji
+HEALTH_BAR = [('ZOR', i) for i in range(1, 6)] + [('ACE', 1), ('ACE', 2), ('SMK', 1), ('SMK', 2)]
+RUMBLE = [(14254080, 20480), (14274560, 20480), *((a, 18432) for a in (14524416, 14542848, 14561280, 14579712, 14598144))]      # the health bar packs that lie by themselves
+
+
+def english():
+    o = Apf('stock')
+    try: b = o.read_at(*smkmodel.locate(o, 'CHAR_SEL_MAIN.PAC'))
+    finally: o.close()
+    return tplbuild.read(fsmlib.member(b, fsmlib.Fsm(b), 'C16.TPL')[0])
+
+
+def old_names(m, A):
+    """every pack goes to the place it has on the original disc, which the additions left free; the archive's directory follows"""
+    S = Apf('stock'); head = bytearray(A.read_at(0, 0x5800)); src, d = smkmodel._dir(head, 0x800); new = bytearray(d)
+    def put(name, data):
+        at, z = smkmodel.locate(S, name); now = smkmodel.locate(A, name); room = -(-z // 2048) * 2048
+        if len(data) > room: raise ValueError(f'{name} got bigger by {len(data) - room}')
+        if now[0] != at and A.read_at(at, z) != S.read_at(at, z): raise ValueError(f'the original place of {name} is in use')
+        if A.read_at(at, len(data)) != data: m.edits[at] = data
+        if now != (at, len(data)): struct.pack_into('>II', new, d.find(name.encode() + b'\0') - 8, (at - 0x5800) // 2048, len(data))
+    try:
+        for n in WHOLE: put(n + '.PAC', S.read_at(*smkmodel.locate(S, n + '.PAC')))
+        for at, z in RUMBLE: m.edits[at] = S.read_at(at, z)
+        n = 'ADVMAP_MAIN.PAC'; b, o = (X.read_at(*smkmodel.locate(X, n)) for X in (A, S)); f = fsmlib.Fsm(b)
+        put(n, fsmlib.fsm_build(b, f.dir, {t: x for t, _, _, x in fsmlib.fsm_members(o, fsmlib.Fsm(o))[0] if t in SEA_MAP}))
+        for c, i in (('ACE', 1), ('ACE', 2), ('SMK', 1), ('SMK', 2)):                     # picture 1 is the name, 0 the portrait, which may be ours
+            n, t = f'ENG_{c}_{i}P.PAC', f'{c}_{i}P.TPL'; b, o = (X.read_at(*smkmodel.locate(X, n)) for X in (A, S)); im = tplbuild.read(small.small_member(b, t)); old = tplbuild.read(small.small_member(o, t))
+            if im[0] == old[0]: put(n, o)
+            else: put(n, small.small_replace(b, t, tplbuild.write([im[0], old[1]])))
+        for c, i in HEALTH_BAR:                                                          # one member of a fighter's pack, in its own 2 KB
+            n, t = f'{c}_{i}P_A.PAC', f'CMN_CHR_NAME_{c}.TPL'; (at, z), (so, sz) = smkmodel.locate(A, n), smkmodel.locate(S, n); b, o = bytearray(A.read_at(at, 0x1000)), S.read_at(so, 0x1000)
+            (src1, d1), (_, d2) = smkmodel._dir(b, 0x800), smkmodel._dir(o, 0x800); (k, x, size, _), (_, x2, size2, _) = (next(r for r in smkmodel._records(q) if r[3] == t) for q in (d1, d2))
+            if max(size, size2) > 2048: raise ValueError('the name of ' + n)
+            d3 = bytearray(d1); struct.pack_into('>I', d3, k + 4, size2); smkmodel._put_dir(b, 0x800, src1, d1, bytes(d3), 0x7e0, 24)
+            m.edits[at] = bytes(b); m.edits[at + 0x1000 + x * 2048] = S.read_at(so + 0x1000 + x2 * 2048, size2) + bytes(2048 - size2)
+        smkmodel._put_dir(head, 0x800, src, d, bytes(new), 0x5800 - 0x820, 0x18); m.edits[0] = bytes(head)
+    finally: S.close()
 
 
 def disc(m, intro='gbr', folder=MIX):
